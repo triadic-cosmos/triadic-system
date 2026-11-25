@@ -16,11 +16,10 @@ from .curriculum import Curriculum, CurriculumSentence
 from .tokens import TokenPage
 from .training import TrainingSampleSentence
 
-DATA_FOLDER: str = "../triadic-data/toy-system/toy-system-v12/"
+DATA_FOLDER: str = "../triadic-data/toy-system/toy-system-v13/"
 MODEL_FILENAME: str = "_model.bin"
 TOKENS_FILENAME: str = "_tokens.txt"
 OUTPUT_FILENAME: str = "_output.txt"
-OUTPUT_NO_PAGING_FILENAME = str = "_output_mlp.txt"
 
 @dataclass
 class TrainingBatchBuilder:
@@ -99,10 +98,7 @@ class AgentBuilder:
         return self.environment_path(environment) + environment.prefix + MODEL_FILENAME
 
     def output_filename(self, params: WriterParams, environment: WriterEnvironment) -> str:
-        if params.enable_paging:
-            return self.environment_path(environment) + environment.prefix + OUTPUT_FILENAME
-        else:
-            return self.environment_path(environment) + environment.prefix + OUTPUT_NO_PAGING_FILENAME
+        return self.environment_path(environment) + environment.prefix + OUTPUT_FILENAME
 
     def load_or_create_agent(self, environment: WriterEnvironment) -> WriterAgent:
         name = environment.configuration.name
@@ -153,25 +149,24 @@ class AgentBuilder:
 
         sentences = len(combined_curriculum.sentences)
         matrix_epochs = environment.configuration.matrix_multiplier * sentences
+        matrix_epochs -= agent.training.matrix_epochs
         mlp_epochs = environment.configuration.mlp_multiplier * sentences
+        mlp_epochs -= agent.training.mlp_epochs
         print(f"matrix epochs = {matrix_epochs}")
         print(f"MLP epochs = {mlp_epochs}")
 
-        if agent.training.matrix_epochs < matrix_epochs:
+        if matrix_epochs > 0:
             print("\n>>>>> Matrix Training <<<<<")
             agent.train_matrix(combined_curriculum, matrix_epochs)
             agent.save(self.model_filename(environment))
-            agent.evaluate_curriculum(combined_curriculum)
             
-        if agent.training.mlp_epochs < mlp_epochs:
+        if mlp_epochs > 0:
             print("\n>>>>> MLP Training <<<<<")
             agent.train_mlp(combined_curriculum, mlp_epochs)        
             agent.save(self.model_filename(environment))
+            agent.show()
             agent.evaluate_curriculum(combined_curriculum, True)
         
-        agent.show()
-        agent.show_matrix()
-
     def evaluate_agent(self, environment: WriterEnvironment, curriculum: List[Curriculum], verbose: bool = False):
         print("Evaluating agent from curriculum...")
 

@@ -34,12 +34,12 @@ class CurrentSentence:
     amount: int
 
     def clear(self):
-        emb = self.lemma_embedding_dict.get_embedding(TargetToken.EOL).embedding
-        self.tokens = emb * self.amount
+        empty = self.lemma_embedding_dict.get_embedding(TargetToken.EOL).embedding.first()
+        self.tokens = empty * self.amount
         self.position = 0
     
     def add(self, token: TargetToken):
-        emb = self.lemma_embedding_dict.get_embedding(token).embedding
+        emb = self.lemma_embedding_dict.get_embedding(token).embedding.first()
         self.tokens = emb + self.tokens[:-len(emb)]
         self.position += 1
     
@@ -64,9 +64,10 @@ class ContextWindow:
         
     def __post_init__(self):
         self._cas_vector = []
-        self._current_tokens = []        
-        self._sentence_memory = [0] * self.configuration.narrative_sentences \
-                                    * self.configuration.token_embedding_dimension
+        self._current_tokens = []
+        
+        empty = self.lemma_embedding_dict.get_embedding(TargetToken.EOL).embedding.first()        
+        self._sentence_memory = empty * self.configuration.narrative_sentences                                   
         self._current_sentence = CurrentSentence(
             self.lemma_embedding_dict,
             self.configuration.position_divider,

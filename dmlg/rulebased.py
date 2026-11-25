@@ -163,8 +163,13 @@ class RuleBasedFilter:
             if last.is_terminal():
                 incompatible.update(ALL_PUNCTIATION_TOKENS)
                 incompatible.update("<PART>")
-                
-            # 3. Bad grammar at start
+            
+            # 3. After chapter or paragraph
+            if last.is_chapter() or last.is_paragraph():
+                incompatible.update("<SOC>")
+                incompatible.update("<SOP>")
+                              
+            # 4. Bad grammar at start
             if last.is_eol():
                 incompatible.update(BAD_START_GRAMMAR)
         else:

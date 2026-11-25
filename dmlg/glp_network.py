@@ -18,7 +18,8 @@ from .tokens import (
     TargetToken,
     TokenLogit,
     TokenPage,
-    LemmaEmbeddingDictionary
+    LemmaEmbeddingDictionary,
+    PositionEmbeddingDictionary
 )
 
 RULE_BASED: RuleBasedFilter = RuleBasedFilter()
@@ -31,11 +32,8 @@ RULE_BASED: RuleBasedFilter = RuleBasedFilter()
 class Evaluation:
     target: TargetToken
     candidates: int
-    matrix: float
-    mlp: float
-    rank_matrix: int
-    rank_mlp: int
-    agreement: float
+    logit: float
+    rank: int
     allowed: bool
     grammar_blocked: bool    
     lemma_blocked: bool
@@ -52,32 +50,35 @@ class GlpNetwork:
     glp_network: NeuralNetwork = field(init=False)
 
     lemma_embedding_dict: LemmaEmbeddingDictionary = field(init=False)
+    position_embedding_dict: PositionEmbeddingDictionary = field(init=False)
 
     page_list: List[TokenPage] = field(default_factory=list)
     pages: dict = field(default_factory=dict)
 
     def __post_init__(self):
         self.encoder = InputEncoder()
-        self.lemma_embedding_dict = self.create_lemma_embedding_dictionary()        
+        self.lemma_embedding_dict = self.create_lemma_embedding_dictionary()
+        self.position_embedding_dict = self.create_position_embedding_dictionary()
 
-        # Input vector dimensions
-        token_input_size = self.configuration.generator_token_input_size()
-        token_pred_input_size = token_input_size + self.configuration.token_embedding_dimension
-        
+        input_size = self.configuration.generator_token_input_size()
+
         # MLP network
         self.glp_network = NeuralNetwork(
-            token_pred_input_size,
+            input_size + self.configuration.get_embedding_size(),
             self.configuration.first_hidden_size,
             self.configuration.other_hidden_size,
-            self.configuration.generator_output_size()
+            self.configuration.position_embedding_dimension
         )
 
-        # Predictor matrix
-        self.predictor_matrix = torch.empty(
-            self.configuration.generator_output_size(),
-            token_input_size
-        )
-        torch.nn.init.normal_(self.predictor_matrix, mean=0.0, std=0.01)
+        # Predictor matrices
+        self.predictor_matrices = []
+        for index in range(self.configuration.token_embedding_amount):
+            predictor_matrix = torch.empty(
+                self.configuration.token_embedding_dimension,
+                input_size
+            )
+            torch.nn.init.normal_(predictor_matrix, mean=0.0, std=0.01)
+            self.predictor_matrices.append(predictor_matrix)
                 
     # ------------------------------------------------------------
     # Token conversion
@@ -150,7 +151,12 @@ class GlpNetwork:
         return target_tokens
 
     def create_lemma_embedding_dictionary(self) -> LemmaEmbeddingDictionary:
-        return LemmaEmbeddingDictionary(self.configuration.token_embedding_dimension)
+        return LemmaEmbeddingDictionary(
+            self.configuration.token_embedding_dimension,
+            self.configuration.token_embedding_amount)
+    
+    def create_position_embedding_dictionary(self) -> PositionEmbeddingDictionary:
+        return PositionEmbeddingDictionary(self.configuration.position_embedding_dimension)
 
     # ------------------------------------------------------------
     # Model merging
@@ -202,9 +208,11 @@ class GlpNetwork:
         merged: GlpNetwork = GlpNetwork(configuration)
 
         # Merge predictor matrices
-        matrix = [network.predictor_matrix for network in networks]        
-        merged.predictor_matrix = GlpNetwork.merge_predictor_matrices(matrix, weights)
-
+        merged.predictor_matrices = []
+        for index in range(configuration.token_embedding_amount):        
+            matrices = [network.predictor_matrices[index] for network in networks]        
+            merged.predictor_matrices.append(GlpNetwork.merge_predictor_matrices(matrices, weights))
+            
         # Merge neural networks
         neural = [network.glp_network for network in networks]
         merged.glp_network = NeuralNetwork.merge(neural, weights)
@@ -238,57 +246,64 @@ class GlpNetwork:
                 encoded_input = self.encoder.encode_token(model_input)
                 model_input.window.add_target_token(target)                
                 input_vec = torch.tensor([encoded_input], dtype=torch.float32)
-                input_vec = F.normalize(input_vec, p=2, dim=1)
 
-                # Output vector
-                embedding = self.lemma_embedding_dict.get_embedding(target).embedding
-                output_vec = torch.tensor([embedding], dtype=torch.float32)
-                output_vec = F.normalize(output_vec, p=2, dim=1)
-                                
-                # Calculate delta
-                delta_matrix = (
-                    learning_rate *
-                    torch.outer(output_vec.squeeze(), input_vec.squeeze())
-                )
+                # Output vectors
+                embeddings = self.lemma_embedding_dict.get_embedding(target).embedding.embeddings
+                for index, embedding in enumerate(embeddings):                  
+                    output_vec = torch.tensor([embedding], dtype=torch.float32)
+                                    
+                    # Calculate delta
+                    delta_matrix = (
+                        learning_rate *
+                        torch.outer(output_vec.squeeze(), input_vec.squeeze())
+                    )
 
-                # Update matrix
-                self.predictor_matrix = delta_matrix + self.predictor_matrix * decay
+                    # Update matrix
+                    self.predictor_matrices[index] = \
+                        delta_matrix + self.predictor_matrices[index] * decay
 
-            self.predictor_matrix = self.predictor_matrix.detach()
+            for index in range(self.configuration.token_embedding_amount):
+                self.predictor_matrices[index] = self.predictor_matrices[index].detach()
 
     def learn_sentence_mlp(self, sample: TrainingSampleSentence):
         # Initialize model input
         model_input = sample.model_input.copy()
         model_input.window.start_sentence()
+        
+        # Initialize inputs and targets
+        mlp_inputs = []
+        mlp_targets = []
 
         # Build inputs and outputs from target tokens
-        encoded_inputs = []
-        encoded_outputs = []
-
         for target in sample.target_tokens:
-            encoded_input = self.encoder.encode_token(model_input)
+            input_vec = self.encoder.encode_token(model_input)
+            page: TokenPage = self.pages.get(model_input.window.last_token().text, self.page_list[0])            
+            target_position: int = page.get_token_position(target)
+            if target_position < 0:
+                print(target)
+            mlp_target = self.position_embedding_dict.get_embedding(target_position)            
             model_input.window.add_target_token(target)
             
-            # Add prediction of matrix to input vector for MLP
-            matrix_input = torch.tensor([encoded_input], dtype=torch.float32).squeeze()
-            matrix_pred = self.predictor_matrix @ matrix_input
-            matrix_pred = F.normalize(matrix_pred, p=2, dim=0)      
-            encoded_input += matrix_pred.tolist()
-            encoded_inputs.append(encoded_input)
-
-            embedding = self.lemma_embedding_dict.get_embedding(target).embedding
-            encoded_outputs.append(embedding)
+            # Add prediction of matrix to MLP input vector
+            matrix_input = torch.tensor([input_vec], dtype=torch.float32).squeeze()
+            matrix_vec = []
+            for predictor_matrix in self.predictor_matrices:
+                matrix_pred = predictor_matrix @ matrix_input
+                matrix_pred = normalize(matrix_pred)
+                matrix_vec += matrix_pred.tolist()
+                
+            # Add input and target
+            mlp_inputs.append(input_vec + matrix_vec)
+            mlp_targets.append(mlp_target)
         
         # Train MLP network
-        mlp_input = torch.tensor([encoded_inputs], dtype=torch.float32)
-        mlp_input = F.normalize(mlp_input, p=2, dim=1)
-        mlp_output = torch.tensor([encoded_outputs], dtype=torch.float32)
-        mlp_output = F.normalize(mlp_output, p=2, dim=1)
+        mlp_input = torch.tensor(mlp_inputs, dtype=torch.float32)
+        mlp_target = torch.tensor(mlp_targets, dtype=torch.float32)
+        mlp_target = F.normalize(mlp_target, dim = 1)        
         mlp_pred = self.glp_network(mlp_input)
-        mlp_pred = F.normalize(mlp_pred, p=2, dim=1)
-        cos_loss = 1.0 - F.cosine_similarity(mlp_pred, mlp_output).mean()
-        l1_loss = torch.mean(torch.abs(mlp_pred - mlp_output))
-        loss = cos_loss + l1_loss
+        mlp_pred = torch.clamp(mlp_pred, -10, 10)
+        mlp_pred = F.normalize(mlp_pred, dim = 1)
+        loss = len(mlp_target) - torch.sum(F.cosine_similarity(mlp_pred, mlp_target))
         self.glp_network.opt.zero_grad()
         loss.backward()
         self.glp_network.opt.step()
@@ -304,7 +319,7 @@ class GlpNetwork:
 
         for target in sample.target_tokens:
             # Encode input and advance context
-            page: TokenPage = self.pages.get(model_input.window.last_token().text, self.page_list[0])            
+            page: TokenPage = self.pages.get(model_input.window.last_token().text, self.page_list[0])
             encoded_input = self.encoder.encode_token(model_input)
             incompatible_grammar = RULE_BASED.determine_incompatible_grammar(model_input, 1)
             incompatible_lemma = RULE_BASED.determine_incompatible_lemma(model_input)                        
@@ -330,56 +345,48 @@ class GlpNetwork:
             
             # Infer proposal
             with torch.no_grad():
-                matrix_input = torch.tensor([encoded_input], dtype=torch.float32).squeeze()
-                matrix_pred = self.predictor_matrix @ matrix_input
-                matrix_pred = F.normalize(matrix_pred, p=2, dim=0)                
-                mlp_input = torch.tensor([encoded_input + matrix_pred.tolist()], dtype=torch.float32)
+                matrix_pred = []
+                matrix_input = torch.tensor([encoded_input], dtype=torch.float32).squeeze()                
+                for predictor_matrix in self.predictor_matrices:
+                    pred = predictor_matrix @ matrix_input
+                    pred = normalize(pred)
+                    matrix_pred += pred.tolist()
+                mlp_input = torch.tensor([encoded_input + matrix_pred], dtype=torch.float32)
                 mlp_pred = self.glp_network(mlp_input).squeeze(0)
-                mlp_pred = F.normalize(mlp_pred, p=2, dim=0)
-                agreement = torch.dot(matrix_pred, mlp_pred)
+                mlp_pred = normalize(mlp_pred)
 
             # Score all output tokens
-            matrix_logits: List[float] = []
             mlp_logits: List[float] = []
-            target_logits: List[float] = None
+            target_logit: float = None
             
             # Check all possible output tokens for page
             for tok in filtered_candidates:
-                emb = torch.tensor(
-                    self.lemma_embedding_dict.get_embedding(tok).embedding,
-                    dtype=torch.float32,
-                )                
-                emb = F.normalize(emb, p=2, dim=0)
-                
-                matrix_logit = score(emb, matrix_pred)                    
-                mlp_logit = score(emb, mlp_pred)
+                position = page.get_token_position(tok)
+                embedding = self.position_embedding_dict.get_embedding(position)
+                mlp_logit = score(embedding, mlp_pred)
                 
                 if tok == target:
                     # target candidate logits
-                    target_logits = [matrix_logit, mlp_logit]
+                    target_logit = mlp_logit
                 else:
                     # other candidate logits
-                    matrix_logits.append(matrix_logit)
                     mlp_logits.append(mlp_logit)
 
             # Create evaluation
             grammar_blocked = target.grammar.text in incompatible_grammar
             lemma_blocked = target.lemma.lower_text in incompatible_lemma
             allowed = not grammar_blocked and not lemma_blocked
-            if matrix_logit and mlp_logits:
-                matrix_logits.sort(reverse=True)
+            if mlp_logits:
                 mlp_logits.sort(reverse=True)
                 evaluations.append(Evaluation(
-                    target, len(filtered_candidates),
-                    target_logits[0] - matrix_logits[0],
-                    target_logits[1] - mlp_logits[0],
-                    rank(matrix_logits, target_logits[0]),
-                    rank(mlp_logits, target_logits[1]),
-                    agreement, allowed, grammar_blocked, lemma_blocked))
+                    target, num_candidates,
+                    target_logit - mlp_logits[0],
+                    rank(mlp_logits, target_logit),
+                    allowed, grammar_blocked, lemma_blocked))
             else:
                 evaluations.append(Evaluation(
-                    target, len(filtered_candidates), 0, 0, 1, 1,
-                    agreement, allowed, grammar_blocked, lemma_blocked))
+                    target, len(filtered_candidates), 0, 1,
+                    allowed, grammar_blocked, lemma_blocked))
                  
         return evaluations
         
@@ -396,59 +403,44 @@ class GlpNetwork:
         min_tokens = params.min_words
         incompatible_grammar = RULE_BASED.determine_incompatible_grammar(model_input, min_tokens)
         incompatible_lemma = RULE_BASED.determine_incompatible_lemma(model_input)
-
-        # TARGET TOKENS: only from selected page
-        page_pairs: List[TokenLogit] = []
-        # This mode uses the graph for target routing like DMLG
-        if params.enable_paging:
-            # PAGE ROUTING: use page graph transitions, default to first page with EOL
-            page = self.pages.get(model_input.window.last_token().text, self.page_list[0])
-            output_tokens = page.output_tokens
-        # This mode uses only the MLP over the full vocab
-        else:
-            if not hasattr(self, "output_tokens"):
-                self.output_tokens = self.get_target_tokens()                
-                print(f"Built vocab of {len(self.output_tokens)} target tokens.")
-            if params.max_pageless_vocab < len(self.output_tokens):
-                # Use random shuffle of vocab with period terminal token
-                output_tokens = list(self.output_tokens)
-                random.shuffle(output_tokens)
-                output_tokens = output_tokens[:params.max_pageless_vocab]
-                output_tokens.append(TargetToken.PERIOD)
-            else:
-                # Use complete vocab in pageless mode
-                output_tokens = self.output_tokens
         
         # Infer proposal 
         with torch.no_grad():
-            matrix_input = torch.tensor([self.encoder.encode_token(model_input)], dtype=torch.float32)
-            matrix_pred = self.predictor_matrix @ matrix_input.squeeze()
-            matrix_pred = F.normalize(matrix_pred, p=2, dim=0)
-            mlp_input = torch.tensor([self.encoder.encode_token(model_input) + matrix_pred.tolist()], dtype=torch.float32)
-            mlp_pred = self.glp_network(mlp_input).squeeze(0)
-            mlp_pred = F.normalize(mlp_pred, p=2, dim=0)
+            input_vec = self.encoder.encode_token(model_input)
+            matrix_input = torch.tensor([input_vec], dtype=torch.float32)
+            matrix_vec = []
+            for predictor_matrix in self.predictor_matrices:
+                matrix_pred = predictor_matrix @ matrix_input.squeeze()
+                matrix_pred = normalize(matrix_pred)
+                matrix_vec += matrix_pred.tolist()
+            mlp_input = torch.tensor([input_vec + matrix_vec], dtype=torch.float32)
+            prediction = self.glp_network(mlp_input).squeeze(0)
+            prediction = normalize(prediction)
         
         # Create all eligible target token pairs
-        for tok in output_tokens:
+        page_pairs: List[TokenLogit] = []
+        page: TokenPage = self.pages.get(model_input.window.last_token().text, self.page_list[0])
+        for position, tok in enumerate(page.output_tokens):
             if not tok.grammar.text in incompatible_grammar and \
                not tok.lemma.lower_text in incompatible_lemma:
-                emb = torch.tensor(
-                    self.lemma_embedding_dict.get_embedding(tok).embedding,
-                    dtype=torch.float32,
-                )                
-                emb = F.normalize(emb, p=2, dim=0)
-                logit = score(emb, mlp_pred)
-                page_pairs.append(TokenLogit(token=tok, logit=logit))
+                    embedding = self.position_embedding_dict.get_embedding(position)
+                    logit = score(embedding, prediction)
+                    page_pairs.append(TokenLogit(token=tok, logit=logit))
 
         # Sort pairs and return
         page_pairs.sort(key=lambda t: t.logit, reverse=True)
         return page_pairs
 
+# Normalize tensor
+def normalize(prediction):
+    prediction = torch.clamp(prediction, -10.0, 10.0)
+    return F.normalize(prediction, dim = 0)
+
 # Scoring function
 def score(embedding, prediction) -> float:
-    cos_score = torch.dot(prediction, embedding)
-    l1_score = torch.mean(torch.abs(prediction - embedding))
-    return cos_score - l1_score
+    embedding = torch.tensor(embedding, dtype=torch.float32)
+    embedding = F.normalize(embedding, dim = 0)
+    return torch.dot(prediction, embedding)
 
 # Determine rank
 def rank(logits, logit) -> int:

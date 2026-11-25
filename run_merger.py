@@ -9,13 +9,13 @@ from dmlg import (
     WriterEnvironment,
 )
 
-MODELS = ["alice", "hyde"]
-PREFIXES = ["base"] * len(MODELS)
+MODELS = ["planet", "planet"]
+PREFIXES = ["base1", "base2"]
 WEIGHTS = [1.0, 1.0] 
 
-OUTPUT_MODEL = "merge"
-OUTPUT_PREFIX = "base"
-HIDDEN_SIZE = 192
+OUTPUT_MODEL = "planet"
+OUTPUT_PREFIX = "base12"
+HIDDEN_SIZE = 128
 
 # Main
 writers = []
@@ -25,7 +25,8 @@ for index in range(len(MODELS)):
 networks = [writer.agent.glp_network for writer in writers]
 
 for network in networks:
-    network.glp_network = network.glp_network.upscale(HIDDEN_SIZE)
+    if HIDDEN_SIZE > network.configuration.first_hidden_size:
+        network.glp_network = network.glp_network.upscale(HIDDEN_SIZE)
 
 configuration: Configuration = Configuration(OUTPUT_MODEL)
 configuration.first_hidden_size = HIDDEN_SIZE

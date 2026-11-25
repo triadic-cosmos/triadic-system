@@ -3,7 +3,7 @@ from engine.triadic_trainer import TriadicTrainer
 
 import time
 
-MODEL = "mini"
+MODEL = "planet"
 PREFIX = "base"
 TRAIN = True
 CAS_VECTOR_SIZE = 0
@@ -18,4 +18,4 @@ if TRAIN:
 else:
     trainer.evaluate(MODEL, PREFIX, True)
 
-print(f"Training time : {time.perf_counter() - start:.1f} s")
+print(f"\nTraining time : {time.perf_counter() - start:.1f} s")

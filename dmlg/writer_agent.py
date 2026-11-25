@@ -39,36 +39,21 @@ class TrainingStats:
 class ModelEvaluation:
     matrix_epochs: int
     mlp_epochs: int
-    matrix_percent: float
-    mlp_percent: float
-    oracle_percent: float
-    matrix_avg_reciprocal_rank: float
-    mlp_avg_reciprocal_rank: float
+    percent: float
+    avg_reciprocal_rank: float
 
-    def is_matrix_improvement(self, previous: "ModelEvalation") -> bool:
+    def is_improvement(self, previous: "ModelEvaluation") -> bool:
         if not previous:
             return True
-        return self.matrix_percent - previous.matrix_percent >= 0.1 or \
-            self.matrix_avg_reciprocal_rank - previous.matrix_avg_reciprocal_rank >= 0.01
-
-    def is_mlp_improvement(self, previous: "ModelEvaluation") -> bool:
-        if not previous:
-            return True
-        return self.mlp_percent - previous.mlp_percent >= 0.1 or \
-               self.mlp_avg_reciprocal_rank - previous.mlp_avg_reciprocal_rank >= 0.01
+        return self.percent - previous.percent >= 0.1 or \
+               self.avg_reciprocal_rank - previous.avg_reciprocal_rank >= 0.01
 
     def show(self):
         print(f"\n=== Evaluation ===")
         print(f"matrix epochs = {self.matrix_epochs}")
         print(f"MLP epochs = {self.mlp_epochs}")
-        print("--- Average Reciprocal Rank ---")
-        print(f"matrix = {self.matrix_avg_reciprocal_rank:.3f}")
-        print(f"MLP = {self.mlp_avg_reciprocal_rank:.3f}")
-        print("--- Top Rank % ---")
-        print(f"matrix = {self.matrix_percent:.2f} %")
-        print(f"MLP = {self.mlp_percent:.2f} %")
-        print(f"oracle = {self.oracle_percent:.2f} %")
-        print(f"oracle gap = {self.oracle_percent - self.mlp_percent:.2f} %")
+        print(f"top rank = {self.mlp_percent:.2f} %")            
+        print(f"reciprocal avg = {self.avg_reciprocal_rank:.3f}")
 
 @dataclass
 class WriterAgent:
@@ -132,20 +117,14 @@ class WriterAgent:
         both_blocked = 0
         grammar_blocked = 0
         lemma_blocked = 0
-        top_both = 0
-        top_only_matrix = 0
-        top_only_mlp = 0
-        top_none = 0
-        total_matrix = 0 
-        total_mlp = 0
+        top_rank = 0
+        not_top_rank = 0
+        total_logit = 0
         candidates = []
         agreements = []
-        matrix_ranks = []
-        mlp_ranks = []
-        matrix_reciprocal = []
-        mlp_reciprocal = []
-        matrix_relative = []
-        mlp_relative = []
+        ranks = []
+        reciprocal = []
+        relative = []
         
         for index, sentence in enumerate(curriculum.sentences):
             sentences += 1
@@ -153,8 +132,7 @@ class WriterAgent:
             
             for pos, evaluation in enumerate(evaluations):
                 samples += 1
-                total_matrix += evaluation.matrix
-                total_mlp += evaluation.mlp
+                total_logit += evaluation.logit
                 
                 if evaluation.allowed:
                     allowed += 1
@@ -163,56 +141,36 @@ class WriterAgent:
                 if evaluation.grammar_blocked:
                     grammar_blocked += 1
                 if evaluation.lemma_blocked:
-                    lemma_blocked += 1
-                    
-                top_matrix = evaluation.rank_matrix <= 1
-                top_mlp = evaluation.rank_mlp <= 1
-                if top_matrix and top_mlp:
-                    top_both += 1
-                elif top_matrix:
-                    top_only_matrix += 1
-                elif top_mlp:
-                    top_only_mlp += 1
+                    lemma_blocked += 1                    
+                if evaluation.rank <= 1:
+                    top_rank += 1
                 else:
-                    top_none += 1
+                    not_top_rank += 1
                 
                 candidates.append(evaluation.candidates)
-                agreements.append(evaluation.agreement)
-                matrix_ranks.append(evaluation.rank_matrix)
-                mlp_ranks.append(evaluation.rank_mlp)
-                matrix_reciprocal.append(1 / evaluation.rank_matrix)
-                mlp_reciprocal.append(1 / evaluation.rank_mlp)
-                matrix_relative.append(evaluation.rank_matrix / evaluation.candidates)
-                mlp_relative.append(evaluation.rank_mlp / evaluation.candidates)
+                ranks.append(evaluation.rank)
+                reciprocal.append(1 / evaluation.rank)
+                relative.append(evaluation.rank / evaluation.candidates)
                             
         if samples <= 0:
             print("No samples to evaluate!")
             return
             
         candidates.sort()
-        agreements.sort()
-        matrix_ranks.sort()
-        mlp_ranks.sort()
-        matrix_reciprocal.sort()
-        mlp_reciprocal.sort()
-        matrix_relative.sort()
-        mlp_relative.sort()
+        ranks.sort()
+        reciprocal.sort()
+        relative.sort()
         
         median_index = samples // 2
         p10_index = samples // 10
         p90_index = (9 * samples) // 10
-
-        matrix_avg_reciprocal = sum(matrix_reciprocal) / samples
-        mlp_avg_reciprocal = sum(mlp_reciprocal) / samples
-
-        matrix_percent = (top_both + top_only_matrix) * 100 / samples
-        mlp_percent = (top_both + top_only_mlp) * 100 / samples
-        oracle_percent = (top_both + top_only_matrix + top_only_mlp) * 100 / samples
+        percent = top_rank * 100 / samples        
+        avg_reciprocal = sum(reciprocal) / samples
 
         evaluation = ModelEvaluation(
-            self.training.matrix_epochs, self.training.mlp_epochs,
-            matrix_percent, mlp_percent, oracle_percent,
-            matrix_avg_reciprocal, mlp_avg_reciprocal)
+            self.training.matrix_epochs,
+            self.training.mlp_epochs,
+            percent, avg_reciprocal)
 
         if verbose:
             print(f"\n=== Evaluation ===")
@@ -229,40 +187,18 @@ class WriterAgent:
             print(f"both blocked = {both_blocked}")
             print(f"grammar blocked = {grammar_blocked}")
             print(f"lemma blocked = {lemma_blocked}")
-            print("--- Total Distance ---")
-            print(f"matrix = {total_matrix:.5f}")
-            print(f"MLP = {total_mlp:.5f}")
-            print("--- Agreement ---")
-            print(f"min = {min(agreements):.5f}")
-            print(f"max = {max(agreements):.5f}")        
-            print(f"avg = {sum(agreements) / samples:.5f}")
-            print(f"median = {agreements[median_index]:.5f}")
-            print(f"p10 = {agreements[p10_index]:.5f}")
-            print(f"p90 = {agreements[p90_index]:.5f}")
-            print("--- Rank Matrix ---")
-            print(f"avg = {sum(matrix_ranks) / samples:.1f}")
-            print(f"median = {matrix_ranks[median_index]}")
-            print(f"reciprocal avg = {matrix_avg_reciprocal:.3f}")
-            print(f"reciprocal median = {matrix_reciprocal[median_index]:.3f}")
-            print(f"relative avg = {sum(matrix_relative) / samples:.3f}")
-            print(f"relative median = {matrix_relative[median_index]:.3f}")
-            print("--- Rank MLP ---")
-            print(f"avg = {sum(mlp_ranks) / samples:.1f}")
-            print(f"median = {mlp_ranks[median_index]}")
-            print(f"reciprocal avg = {mlp_avg_reciprocal:.3f}")
-            print(f"reciprocal median = {mlp_reciprocal[median_index]:.3f}")
-            print(f"relative avg = {sum(mlp_relative) / samples:.3f}")
-            print(f"relative median = {mlp_relative[median_index]:.3f}")
-            print("--- Top Rank % ---")
-            print(f"matrix = {matrix_percent:.2f} %")
-            print(f"MLP = {mlp_percent:.2f} %")
-            print(f"oracle = {oracle_percent:.2f} %")
-            print(f"oracle gap = {oracle_percent - mlp_percent:.2f} %")
-            print("--- Top Rank ---")        
-            print(f"both = {top_both}")
-            print(f"only matrix = {top_only_matrix}")
-            print(f"only MLP = {top_only_mlp}")
-            print(f"none = {top_none}")
+            print("--- Rank ---")
+            print(f"avg = {sum(ranks) / samples:.1f}")
+            print(f"median = {ranks[median_index]}")
+            print(f"reciprocal avg = {avg_reciprocal:.3f}")
+            print(f"reciprocal median = {reciprocal[median_index]:.3f}")
+            print(f"relative avg = {sum(relative) / samples:.3f}")
+            print(f"relative median = {relative[median_index]:.3f}")
+            print("--- Top Rank ---")
+            print(f"distance = {total_logit:.5f}")            
+            print(f"percent = {percent:.2f} %")            
+            print(f"top = {top_rank}")
+            print(f"not top = {not_top_rank}")
         else:
             evaluation.show()
             
@@ -310,34 +246,24 @@ class WriterAgent:
             print(f"{first.lemma} = {len(similar_tokens)}")
 
     def show_matrix(self):
+        print("\n=== Predictor Matrix Stats ===")
+        
         with torch.no_grad():
-            m = self.glp_network.predictor_matrix
-            row_norms = m.norm(dim=1)
-            col_norms = m.norm(dim=0)
-
-            print("\n=== Predictor Matrix Stats ===")            
-            print(f"shape         : {tuple(m.shape)}")
-            print(f"mean          : {m.mean().item():.6f}")
-            print(f"std           : {m.std().item():.6f}")
-            print(f"min           : {m.min().item():.6f}")
-            print(f"max           : {m.max().item():.6f}")
-            print(f"abs mean      : {m.abs().mean().item():.6f}")
-            print(f"abs max       : {m.abs().max().item():.6f}")
-            print(f"l2 norm       : {torch.norm(m).item():.6f}")
-            print(f"p1            : {torch.quantile(m.flatten(), 0.01):.6f}")
-            print(f"p5            : {torch.quantile(m.flatten(), 0.05):.6f}")
-            print(f"p95           : {torch.quantile(m.flatten(), 0.95):.6f}")
-            print(f"p99           : {torch.quantile(m.flatten(), 0.99):.6f}")
-            print(f"row norm mean : {row_norms.mean():.6f}")
-            print(f"row norm max  : {row_norms.max():.6f}")
-            print(f"col norm mean : {col_norms.mean():.6f}")
-            print(f"col norm max  : {col_norms.max():.6f}")            
-
+            for index, m in enumerate(self.glp_network.predictor_matrices):
+                print(f"--- Predictor Matrix {index} ---")
+                row_norms = m.norm(dim=1)
+                col_norms = m.norm(dim=0)
+                print(f"l2 norm       : {torch.norm(m):.4f}")
+                print(f"row norm mean : {row_norms.mean():.4f}")
+                print(f"row norm max  : {row_norms.max():.4f}")
+            
     # ------------------------------------------------------------
     # Persistence
     # ------------------------------------------------------------
 
     def save(self, path: str):
+        # do not store determistic embeddings
+        self.glp_network.lemma_embedding_dict.clear()
         state = {
             "id": self.id,
             "config": self.configuration,
@@ -571,6 +497,11 @@ class WriterAgent:
                     writer_sentences.pop()
                     break
                 if sentence.tokens[0].text != Token.SOC.text:
+                    # Remove paragraph token if present
+                    if sentence.tokens[0].text == Token.SOP.text:
+                        sentence.target_tokens.pop(0)
+                        sentence.tokens.pop(0)
+                        sentence.natural = sentence.natural[2:]
                     sentence.target_tokens.insert(0, TargetToken(Token.SOC, Token.SOC))
                     sentence.tokens.insert(0, Token.SOC)
                     sentence.natural = "$ " + sentence.natural

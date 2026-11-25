@@ -78,8 +78,29 @@ ALL_PUNCTIATION_TOKENS = {
     "<COMMA>"
 }
 
+MAX_POSITION = 50000
+
 # ============================================================
-# Token (symbolic only)
+# Token Embedding 
+# ============================================================
+
+@dataclass(frozen=True)
+class TokenEmbedding:
+    embeddings: List[List[float]]
+
+    def first(self) -> List[float]:
+        return self.embeddings[0]
+
+    def flatten(self) -> List[float]:
+        result = []
+
+        for embedding in self.embeddings:
+            result.extend(embedding)
+
+        return result
+
+# ============================================================
+# Token
 # ============================================================
 
 class Token:
@@ -87,8 +108,6 @@ class Token:
     Pure symbolic token:
     - text
     - deterministic ID
-    - grammar_index (if grammar token)
-    - lemma_index (if lemma token)
     """
 
     EOL = None
@@ -106,13 +125,35 @@ class Token:
         return id_
 
     @staticmethod
-    def _compute_embedding(id_: int, length: int) -> List[float]:
+    def _compute_embedding(
+        id_: int,
+        dimension: int,
+        amount: int,
+        normalize: bool = False
+    ) -> TokenEmbedding:
         rng = random.Random((id_ * id_) * 321)
-        emb = [rng.gauss(0.0, 1.0) for _ in range(length)]
-        norm = math.sqrt(sum(x * x for x in emb))
-        if norm > 0:
-            emb = [x / norm for x in emb]
-        return emb
+
+        embeddings = []
+
+        for _ in range(amount):
+            embedding = [
+                rng.uniform(-1.0, 1.0)
+                for _ in range(dimension)
+            ]
+
+            if normalize:
+                norm = math.sqrt(sum(x * x for x in embedding))
+                if norm > 0:
+                    embedding = [
+                        x / norm
+                        for x in embedding
+                    ]
+            
+            embeddings.append(embedding)
+
+        return TokenEmbedding(
+            embeddings=embeddings
+        )
 
     # ------------------------------------------------------------
     # Token type checks
@@ -195,13 +236,17 @@ Token.NONE = Token("<NONE>")
 # TargetToken
 # ============================================================
 
-@dataclass(frozen=True)
+@dataclass
 class TargetToken:
     grammar: Token
     lemma: Token
+    key: int = field(init=False)
+
+    def __post_init__(self):
+        self.key = (self.grammar.id * 100_000_000) + self.lemma.id
 
     def get_key(self):
-        return (self.grammar.id * 100_000_000) + self.lemma.id
+        return self.key
 
 TargetToken.EOL = TargetToken(Token.EOL, Token.EOL)
 TargetToken.PERIOD = TargetToken(Token.PERIOD, Token.PERIOD)
@@ -224,11 +269,13 @@ class TokenPage:
     uuid: UUID
     input_tokens: set
     output_tokens: List[TargetToken]
-    output_token_set: set = field(init=False)
+    position_dict: dict[int, int] = field(init=False)
 
     def __post_init__(self):
         # Set for fast membership checks
-        self.output_token_set = set(self.output_tokens)
+        self.position_dict = {}
+        for position, token in enumerate(self.output_tokens):
+            self.position_dict[token.key] = position
 
     def input_size(self) -> int:
         return len(self.input_tokens)
@@ -243,12 +290,15 @@ class TokenPage:
         return token in self.input_tokens
 
     def add_output_token(self, token: TargetToken):
-        if token not in self.output_token_set:
+        if token.key not in self.position_dict:
+            self.position_dict[token.key] = len(self.output_tokens)
             self.output_tokens.append(token)
-            self.output_token_set.add(token)
 
     def has_output_token(self, token: TargetToken) -> bool:
-        return token in self.output_token_set
+        return token.key in self.position_dict
+
+    def get_token_position(self, token: TargetToken) -> int:
+        return self.position_dict.get(token.key, -1)
 
     def get_size_text(self) -> str:
         return f"{len(self.input_tokens)} -> {len(self.output_tokens)}"
@@ -293,44 +343,37 @@ class TokenPages:
 
 @dataclass
 class LearnedTokenEmbedding:
-    embedding: List[float]
-    dimension: int
-    
-    def update(self, target: List[float], alpha: float):
-        if len(target) != self.dimension:
-            raise Exception(f"Incompatible dimension! {self.dimension} != {len(target)}")
-        for i in range(0, self.dimension):
-            dif: float = target[i] - self.embedding[i]
-            if dif > 0:
-                self.embedding[i] += alpha * dif * dif
-            else:
-                self.embedding[i] -= alpha * dif * dif
-    
+    embedding: TokenEmbedding
+        
     @staticmethod
-    def create(token: Token, dimension: int) -> "LearnedTokenEmbedding":
-        embedding = Token._compute_embedding(token._id, dimension)
-        return LearnedTokenEmbedding(embedding, dimension)
+    def create(token: Token, dimension: int, amount: int) -> "LearnedTokenEmbedding":
+        embedding = Token._compute_embedding(token._id, dimension, amount)
+        return LearnedTokenEmbedding(embedding)
 
     @staticmethod
-    def create_from_id(token_id: int, dimension: int) -> "LearnedTokenEmbedding":
-        embedding = Token._compute_embedding(token_id, dimension)
-        return LearnedTokenEmbedding(embedding, dimension)
+    def create_from_id(token_id: int, dimension: int, amount: int) -> "LearnedTokenEmbedding":
+        embedding = Token._compute_embedding(token_id, dimension, amount)
+        return LearnedTokenEmbedding(embedding)
 
 # ============================================================
 # LemmaEmbeddingDictionary
 # ============================================================
 
 class LemmaEmbeddingDictionary:
-    def __init__(self, dimension: int):
+    def __init__(self, dimension: int, amount: int):
         self.embeddings: Dict[int, LearnedTokenEmbedding] = {}
         self.dimension = dimension
+        self.amount = amount
+
+    def clear(self):
+        self.embeddings.clear()
 
     def get_embedding(self, target: TargetToken) -> LearnedTokenEmbedding:
-        key = target.get_key()
+        key = target.key
         embedding = self.embeddings.get(key)
         if embedding:
             return embedding
-        embedding = LearnedTokenEmbedding.create_from_id(key, self.dimension)
+        embedding = LearnedTokenEmbedding.create_from_id(key, self.dimension, self.amount)
         self.embeddings[key] = embedding
         return embedding
 
@@ -344,12 +387,13 @@ class LemmaEmbeddingDictionary:
                target.grammar.is_eol():
                 continue
             embedding = self.get_embedding(target)
-            vec = np.array(embedding.embedding, dtype=np.float32)
-            vectors.append(vec)
+            for embedding in embedding.embedding.embeddings:        
+                vec = np.array(embedding, dtype=np.float32)
+                vectors.append(vec)
             
         # Edge case: empty sentence → return zero vector
         if not vectors:
-            return [0.0] * self.output_dimension
+            return [0.0] * self.dimension
             
         V = np.stack(vectors, axis=0)
 
@@ -357,9 +401,28 @@ class LemmaEmbeddingDictionary:
         norms = np.linalg.norm(V, axis=1, keepdims=True) + 1e-8
         V_norm = V / norms
 
-        # Compute the mean direction vector
-        mean_vec = np.mean(V_norm, axis=0)
+        # Compute the average direction vector
+        sentence_vec = np.average(V_norm, axis=0).tolist()
+        return sentence_vec
 
-        # Normalize again → final cosine-optimized sentence embedding
-        final_vec = mean_vec / (np.linalg.norm(mean_vec) + 1e-8)
-        return final_vec.tolist()
+# ============================================================
+# PositionEmbeddingDictionary
+# ============================================================
+
+class PositionEmbeddingDictionary:
+    def __init__(self, dimension: int):
+        self.embeddings: List[List[float]] = []
+        self.dimension = dimension
+
+    def clear(self):
+        self.embeddings.clear()
+
+    def get_embedding(self, position: int) -> List[float]:
+        if position < 0 or position >= MAX_POSITION:
+            raise ValueError(f"Invalid token position {position}!")
+        size = len(self.embeddings)
+        while size <= position:
+            embedding = LearnedTokenEmbedding.create_from_id(size, self.dimension, 1)
+            self.embeddings.append(embedding.embedding.first())
+            size += 1
+        return self.embeddings[position]

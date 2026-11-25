@@ -11,7 +11,9 @@ class Configuration:
     # ------------------------------------------------------------
     first_hidden_size: int = 128
     other_hidden_size: int = 128
-    token_embedding_dimension: int = 48
+    token_embedding_dimension: int = 32
+    token_embedding_amount: int = 16
+    position_embedding_dimension: int = 64
     total_pages: int = 1000000
     max_page_input_size: int = 1
     
@@ -33,8 +35,8 @@ class Configuration:
     # ------------------------------------------------------------
     # Training parameters
     # ------------------------------------------------------------
-    matrix_multiplier = 10
-    mlp_multiplier = 20
+    matrix_multiplier = 3
+    mlp_multiplier = 10
     show_epochs_step: int = 1000
     matrix_decay: float = 0.99999
     matrix_learning_rate: float = 0.001
@@ -47,13 +49,9 @@ class Configuration:
     # ------------------------------------------------------------
     # Derived sizes
     # ------------------------------------------------------------
-    def generator_history_context_size(self) -> int:
-        # uses large + medium embedding sizes
-        return NR_TOKENS_SLOTS * (
-            self.generator_history_sentences[0] * self.sentence_large_embedding_size +
-            self.generator_history_sentences[1] * self.sentence_medium_embedding_size
-        )
-
+    def get_embedding_size(self) -> int:
+        return self.token_embedding_dimension * self.token_embedding_amount
+    
     def generator_current_context_size(self) -> int:
         # current sentence position (1)
         return self.last_embeddings * self.token_embedding_dimension + 1
@@ -68,7 +66,3 @@ class Configuration:
         return self.generator_current_context_size() + \
                self.narrative_sentences * self.token_embedding_dimension + \
                self.get_cas_vector_size() + 2
-
-    def generator_output_size(self) -> int:
-        # token embedding dimension
-        return self.token_embedding_dimension
