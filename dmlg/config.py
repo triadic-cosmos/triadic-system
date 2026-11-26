@@ -12,7 +12,7 @@ class Configuration:
     first_hidden_size: int = 128
     other_hidden_size: int = 128
     token_embedding_dimension: int = 16
-    token_embedding_amount: int = 16
+    token_embedding_amount: int = 1
     position_embedding_dimension: int = 48
     total_pages: int = 1000000
     max_page_input_size: int = 1
@@ -22,7 +22,6 @@ class Configuration:
     # ------------------------------------------------------------
     position_divider = 30
     paragraph_divider = 50
-    narrative_sentences: int = 1
     last_embeddings: int = 10
 
     # ------------------------------------------------------------
@@ -64,5 +63,4 @@ class Configuration:
     def generator_token_input_size(self) -> int:
         # line position (1) + paragraph position (1) = 2
         return self.generator_current_context_size() + \
-               self.narrative_sentences * self.token_embedding_dimension + \
                self.get_cas_vector_size() + 2

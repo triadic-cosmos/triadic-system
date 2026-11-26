@@ -40,6 +40,38 @@ GRAMMAR_TOKENS = [
     "<SOP>"
 ]
 
+GRAMMAR_EMBEDDING = {
+    "<VERB-PRESENT-3S>": 1.0,
+    "<VERB-PRESENT-1S>": 0.97,    
+    "<VERB-PRESENT>": 0.95,
+    "<VERB-PAST>": 0.93,
+    "<VERB-PERFECT>": 0.92,
+    "<VERB-INGV>": 0.91,     
+    "<VERB-ING>": 0.9,
+    "<NOUN-PLURAL>": 0.83,    
+    "<NOUN>": 0.8,
+    "<PROPN>": 0.75,    
+    "<PART>": 0.7,    
+    "<ADJ>": 0.6,
+    "<ADV>": 0.5,    
+    "<DET>": 0.4,    
+    "<PRONA>": 0.32,    
+    "<PRON>": 0.3,
+    "<ADP>": 0.2,
+    "<CCONJ>": 0.1,   
+    "<SCONJ>": -0.1,
+    "<NUM>": -0.3,
+    "<INTJ>": -0.5,    
+    "<X>": -0.6,
+    "<COMMA>": -0.7,
+    "<PERIOD>": -0.8,
+    "<EXCLAMATION>": -0.83,
+    "<QUESTION>": -0.85,
+    "<SOP>": -0.9,
+    "<SOC>": -0.93,       
+    "<EOL>": -1.0
+}
+
 HISTORY_TOKENS = {
     "<VERB-PRESENT>",
     "<VERB-PRESENT-3S>",
@@ -376,34 +408,6 @@ class LemmaEmbeddingDictionary:
         embedding = LearnedTokenEmbedding.create_from_id(key, self.dimension, self.amount)
         self.embeddings[key] = embedding
         return embedding
-
-    def get_sentence_embedding(self, targets: List[TargetToken]) -> List[float]:        
-        # Collect all fixed output embeddings as numpy vectors
-        vectors = []
-        for target in targets:
-            # Ignore pure structural tokens
-            if target.grammar.is_chapter() or \
-               target.grammar.is_paragraph() or \
-               target.grammar.is_eol():
-                continue
-            embedding = self.get_embedding(target)
-            for embedding in embedding.embedding.embeddings:        
-                vec = np.array(embedding, dtype=np.float32)
-                vectors.append(vec)
-            
-        # Edge case: empty sentence → return zero vector
-        if not vectors:
-            return [0.0] * self.dimension
-            
-        V = np.stack(vectors, axis=0)
-
-        # Normalize each embedding vector (unit length)
-        norms = np.linalg.norm(V, axis=1, keepdims=True) + 1e-8
-        V_norm = V / norms
-
-        # Compute the average direction vector
-        sentence_vec = np.average(V_norm, axis=0).tolist()
-        return sentence_vec
 
 # ============================================================
 # PositionEmbeddingDictionary

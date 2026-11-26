@@ -65,9 +65,8 @@ class ContextWindow:
     def __post_init__(self):
         self._cas_vector = []
         self._current_tokens = []
+        self._sentence_memory = []
         
-        empty = self.lemma_embedding_dict.get_embedding(TargetToken.EOL).embedding.first()        
-        self._sentence_memory = empty * self.configuration.narrative_sentences                                   
         self._current_sentence = CurrentSentence(
             self.lemma_embedding_dict,
             self.configuration.position_divider,
@@ -101,9 +100,10 @@ class ContextWindow:
     def add_target_token(self, token: TargetToken):
         self._current_tokens.append(token)
         self._current_sentence.add(token)
-                    
-    def update_sentence_memory(self, vector: List[float]):
-        self._sentence_memory = vector + self._sentence_memory[:-len(vector)]
+           
+    def update_sentence_memory(self, sentence: List[TargetToken]):
+        # sentence memory is currently unused
+        self._sentence_memory = [] 
     
     def copy(self) -> "ContextWindow":
         ctx: ContextWindow = ContextWindow(self.configuration, self.lemma_embedding_dict)

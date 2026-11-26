@@ -40,8 +40,7 @@ class TrainingBatchBuilder:
         for token in target_tokens:
             context.add_target_token(token)
         self.update_context(sentence, context)
-        target_vector = self.agent.glp_network.lemma_embedding_dict.get_sentence_embedding(target_tokens)
-        context.update_sentence_memory(target_vector)        
+        context.update_sentence_memory(target_tokens)        
 
         # Create training sample
         sentence.sample = TrainingSampleSentence(model_input, target_tokens)

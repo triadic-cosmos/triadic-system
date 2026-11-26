@@ -390,10 +390,8 @@ class WriterAgent:
                     print(f">{grammar_fixed}")
     
     def update_context(self, ctx: ContextWindow, sentence: WriterSentence):
-        ctx.start_sentence()
-        
-        sentence_vector = self.glp_network.lemma_embedding_dict.get_sentence_embedding(sentence.target_tokens)
-        ctx.update_sentence_memory(sentence_vector)
+        ctx.start_sentence()        
+        ctx.update_sentence_memory(sentence.target_tokens)
 
     def write_chapter(self, line_nr: int, max_lines: int, ctx: ContextWindow, params: WriterParams) -> WriterStory:
         chapter_lines = 0
