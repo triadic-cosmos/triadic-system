@@ -2,54 +2,47 @@
 from dataclasses import dataclass, field
 from typing import List
 
-from .tokens import Token, TargetToken, HISTORY_TOKENS
+from .tokens import Token, TargetToken, HISTORY_TOKENS, GRAMMAR_EMBEDDING
 from .config import Configuration
 
-HISTORY_BLACKLIST = {
-    # Copulas 
-    "be",
-    # Auxiliaries
-    "have",
-    "do",
-    # Modals 
-    "will",
-    "can",
-    "shall",
-    "may",
-    "must",
-    "might",
-    "could",
-    "would",    
-    "should"
-}
-
 # ============================================================
-# Current Sentence
+# Token History
 # ============================================================
 
 @dataclass
-class CurrentSentence:
+class TokenHistory:
     lemma_embedding_dict: any
     divider: float
-    amount: int
+    lemma_amount: int
+    grammar_amount: int
+
+    def clear_position(self):
+        self.position = 0
 
     def clear(self):
-        empty = self.lemma_embedding_dict.get_embedding(TargetToken.EOL).embedding.first()
-        self.tokens = empty * self.amount
-        self.position = 0
-    
+        empty_lemma = self.lemma_embedding_dict.get_embedding(TargetToken.EOL).embedding.first()
+        empty_grammar = GRAMMAR_EMBEDDING["<EOL>"]
+        self.lemma_tokens = empty_lemma * self.lemma_amount
+        self.grammar_tokens = [empty_grammar] * self.grammar_amount
+        self.clear_position()
+            
     def add(self, token: TargetToken):
-        emb = self.lemma_embedding_dict.get_embedding(token).embedding.first()
-        self.tokens = emb + self.tokens[:-len(emb)]
+        emb_lemma = self.lemma_embedding_dict.get_embedding(token).embedding.first()        
+        emb_grammar = GRAMMAR_EMBEDDING[token.grammar.text]
+        self.lemma_tokens = emb_lemma + self.lemma_tokens[:-len(emb_lemma)]
+        self.grammar_tokens.pop(-1)
+        self.grammar_tokens.insert(0, emb_grammar)
         self.position += 1
     
     def get(self):
         cur_pos = self.position / self.divider
-        return self.tokens + [cur_pos]
+        return self.lemma_tokens + self.grammar_tokens + [cur_pos]
     
-    def copy(self) -> "CurrentSentence":
-        copy = CurrentSentence(self.lemma_embedding_dict, self.divider, self.amount)
-        copy.tokens = self.tokens.copy()
+    def copy(self) -> "TokenHistory":
+        copy = TokenHistory(self.lemma_embedding_dict, self.divider,
+                            self.lemma_amount, self.grammar_amount)
+        copy.lemma_tokens = self.lemma_tokens.copy()
+        copy.grammar_tokens = self.grammar_tokens.copy()
         copy.position = self.position
         return copy
      
@@ -67,16 +60,19 @@ class ContextWindow:
         self._current_tokens = []
         self._sentence_memory = []
         
-        self._current_sentence = CurrentSentence(
+        self._backup_token_history = TokenHistory(
             self.lemma_embedding_dict,
             self.configuration.position_divider,
-            self.configuration.last_embeddings)
+            self.configuration.lemma_history,
+            self.configuration.grammar_history)
+        self._backup_token_history.clear()
 
         self.clear_current_sentence()
 
     def clear_current_sentence(self):
         self._current_tokens = []
-        self._current_sentence.clear()
+        self._token_history = self._backup_token_history.copy()
+        self._token_history.clear_position()
         
     def start_sentence(self):
         self.clear_current_sentence()
@@ -99,9 +95,11 @@ class ContextWindow:
     
     def add_target_token(self, token: TargetToken):
         self._current_tokens.append(token)
-        self._current_sentence.add(token)
+        self._token_history.add(token)
            
     def update_sentence_memory(self, sentence: List[TargetToken]):
+        # create new backup at start of sentence
+        self._backup_token_history = self._token_history.copy()        
         # sentence memory is currently unused
         self._sentence_memory = [] 
     
@@ -109,9 +107,10 @@ class ContextWindow:
         ctx: ContextWindow = ContextWindow(self.configuration, self.lemma_embedding_dict)
 
         ctx._current_tokens = self._current_tokens.copy()        
-        ctx._current_sentence = self._current_sentence.copy()
+        ctx._token_history = self._token_history.copy()
+        ctx._backup_token_history = self._backup_token_history.copy()
+        ctx._sentence_memory = self._sentence_memory.copy()        
         ctx._cas_vector = self._cas_vector
-        ctx._sentence_memory = self._sentence_memory.copy()
         
         return ctx
         
@@ -120,7 +119,7 @@ class ContextWindow:
     
     @property
     def position(self) -> int:
-        return self._current_sentence.position
+        return self._token_history.position
         
     @property
     def cas_vector(self) -> List[float]:
@@ -130,18 +129,12 @@ class ContextWindow:
     def current_tokens(self) -> List[TargetToken]:
         return self._current_tokens
             
-    def get_current_embedding(self) -> List[float]:
-        return self._current_sentence.get()
+    def get_token_history_embedding(self) -> List[float]:
+        return self._token_history.get()
         
     def get_sentence_memory_embedding(self) -> List[float]:
         return self._sentence_memory
            
-    def get_token_history_embedding(self) -> List[float]:
-        embedding = []
-        for token_history in self._token_histories:
-            embedding += token_history.get() 
-        return embedding
-
 # ============================================================
 # ModelInput
 # ============================================================
@@ -163,13 +156,13 @@ class ModelInput:
 @dataclass(frozen=True)
 class InputEncoder:
     def encode_token(self, model_input: ModelInput) -> List[float]:
-        current_embedding = model_input.window.get_current_embedding()
+        history_embedding = model_input.window.get_token_history_embedding()
         sentence_embedding = model_input.window.get_sentence_memory_embedding()
         line_position = model_input.line_position
         cas_vector = model_input.window.cas_vector
 
         return (
-            current_embedding
+            history_embedding
             + sentence_embedding
             + line_position
             + cas_vector
