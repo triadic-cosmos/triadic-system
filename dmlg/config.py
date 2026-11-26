@@ -11,9 +11,9 @@ class Configuration:
     # ------------------------------------------------------------
     first_hidden_size: int = 128
     other_hidden_size: int = 128
-    token_embedding_dimension: int = 32
+    token_embedding_dimension: int = 16
     token_embedding_amount: int = 16
-    position_embedding_dimension: int = 64
+    position_embedding_dimension: int = 48
     total_pages: int = 1000000
     max_page_input_size: int = 1
     
@@ -22,7 +22,7 @@ class Configuration:
     # ------------------------------------------------------------
     position_divider = 30
     paragraph_divider = 50
-    narrative_sentences: int = 10
+    narrative_sentences: int = 1
     last_embeddings: int = 10
 
     # ------------------------------------------------------------
@@ -35,8 +35,8 @@ class Configuration:
     # ------------------------------------------------------------
     # Training parameters
     # ------------------------------------------------------------
-    matrix_multiplier = 3
-    mlp_multiplier = 10
+    matrix_multiplier = 20
+    mlp_multiplier = 20
     show_epochs_step: int = 1000
     matrix_decay: float = 0.99999
     matrix_learning_rate: float = 0.001

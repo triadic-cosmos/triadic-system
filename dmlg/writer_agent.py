@@ -297,33 +297,39 @@ class WriterAgent:
         if not outputs:
             return None
 
+        if len(outputs) == 1:
+            return outputs[0]
+
         # filtered output with blacklisted lemma list
         if params.lemma_blacklist:
             outputs = [o for o in outputs if o.token.lemma.text not in params.lemma_blacklist]
             if len(outputs) == 0:
                 return None
-
+            if len(outputs) == 1:
+                return outputs[0]
+            
         # top-k pairs
-        top_k = params.top_k
-        candidates = outputs[:top_k]
-
-        # sampling using pair scores
+        candidates = outputs[:params.top_k]
         temperature = params.temperature
         logits = [c.logit for c in candidates]
         min_logit = min(logits)
-        size = len(logits)
-        boost_size = len(params.top_boost)
+        logits = [l - min_logit + temperature for l in logits] 
         
-        for o in range(size):
-            logits[o] = logits[o] - min_logit + temperature
-            if o < boost_size:
-                logits[o] = logits[o] * params.top_boost[o]
+        # determine probabilities
         total = sum(logits)
         if total == 0:
             probs = logits
         else:
             probs = [e / total for e in logits]
             
+        # top-p pairs
+        min_prob = probs[0] * params.top_p
+        probs = [p for p in probs if p >= min_prob]
+        if len(probs) == 1:
+            return candidates[0]        
+        candidates = candidates[:len(probs)]
+            
+        # select a candidate using probabilities
         selected = self.rng.choices(candidates, weights=probs, k=1)[0]
 
         # return full TokenLogit (grammar + lemma + logit)

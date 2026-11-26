@@ -7,7 +7,7 @@ from dmlg import DATA_FOLDER
 import time
 
 DATASET_NAME = "planet"
-BOOK_PREFIX = "base12"
+BOOK_PREFIX = "base"
 DATASET_FOLDER = DATA_FOLDER + DATASET_NAME + "/"
 BOOK_FILENAME = DATASET_FOLDER + "output/" + BOOK_PREFIX + "_output.txt"
 EVALUATION_FILENAME = DATASET_FOLDER + "evaluation/" + BOOK_PREFIX + "_evaluation.txt"

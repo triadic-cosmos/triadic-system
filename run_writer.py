@@ -5,7 +5,7 @@ from dmlg import WriterParams
 import time
 
 MODEL = "planet"
-PREFIX = "base12"
+PREFIX = "base"
 NUM_LINES = 1000
 MAX_CHAPTERS = 100
 LEMMA_BLACKLIST = {"mr", "dr"}
@@ -27,4 +27,4 @@ params: WriterParams = WriterParams(
 )
 writer.write(params)
 
-print(f"Generation time: {time.perf_counter() - start:.1f} s")
+print(f"Generation time : {time.perf_counter() - start:.1f} s")
