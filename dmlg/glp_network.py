@@ -67,16 +67,13 @@ class GlpNetwork:
             self.configuration.token_embedding_dimension
         )
 
-        # Predictor matrices
-        self.predictor_matrices = []
-        for index in range(self.configuration.token_embedding_amount):
-            predictor_matrix = torch.empty(
-                self.configuration.token_embedding_dimension,
-                input_size
-            )
-            torch.nn.init.normal_(predictor_matrix, mean=0.0, std=0.01)
-            self.predictor_matrices.append(predictor_matrix)
-                
+        # Predictor matrix
+        self.predictor_matrix = torch.empty(
+            self.configuration.token_embedding_dimension,
+            input_size
+        )
+        torch.nn.init.normal_(self.predictor_matrix, mean=0.0, std=0.01)
+
     # ------------------------------------------------------------
     # Token conversion
     # ------------------------------------------------------------
@@ -202,10 +199,8 @@ class GlpNetwork:
         merged: GlpNetwork = GlpNetwork(configuration)
 
         # Merge predictor matrices
-        merged.predictor_matrices = []
-        for index in range(configuration.token_embedding_amount):        
-            matrices = [network.predictor_matrices[index] for network in networks]        
-            merged.predictor_matrices.append(GlpNetwork.merge_predictor_matrices(matrices, weights))
+        matrices = [network.predictor_matrix for network in networks]
+        merged.predictor_matrix = GlpNetwork.merge_predictor_matrices(matrices, weights)
             
         # Merge neural networks
         neural = [network.glp_network for network in networks]
@@ -242,22 +237,19 @@ class GlpNetwork:
                 input_vec = torch.tensor([encoded_input], dtype=torch.float32)
 
                 # Output vectors
-                embeddings = self.lemma_embedding_dict.get_embedding(target).embedding.embeddings
-                for index, embedding in enumerate(embeddings):                  
-                    output_vec = torch.tensor([embedding], dtype=torch.float32)
+                embedding = self.lemma_embedding_dict.get_embedding(target).embedding.first()
+                output_vec = torch.tensor([embedding], dtype=torch.float32)
                                     
-                    # Calculate delta
-                    delta_matrix = (
-                        learning_rate *
-                        torch.outer(output_vec.squeeze(), input_vec.squeeze())
-                    )
+                # Calculate delta
+                delta_matrix = (
+                    learning_rate *
+                    torch.outer(output_vec.squeeze(), input_vec.squeeze())
+                )
 
-                    # Update matrix
-                    self.predictor_matrices[index] = \
-                        delta_matrix + self.predictor_matrices[index] * decay
+                # Update matrix
+                self.predictor_matrix = delta_matrix + self.predictor_matrix * decay
 
-            for index in range(self.configuration.token_embedding_amount):
-                self.predictor_matrices[index] = self.predictor_matrices[index].detach()
+            self.predictor_matrix = self.predictor_matrix.detach()
 
     def learn_sentence_mlp(self, sample: TrainingSampleSentence):
         # Initialize model input
@@ -275,16 +267,13 @@ class GlpNetwork:
             mlp_target = self.lemma_embedding_dict.get_embedding(target).embedding.first()
             model_input.window.add_target_token(target)
             
-            # Add prediction of matrix to MLP input vector
+            # Use matrix predictor on input
             matrix_input = torch.tensor([input_vec], dtype=torch.float32).squeeze()
-            matrix_vec = []
-            for predictor_matrix in self.predictor_matrices:
-                matrix_pred = predictor_matrix @ matrix_input
-                matrix_pred = normalize(matrix_pred)
-                matrix_vec += matrix_pred.tolist()
+            matrix_pred = self.predictor_matrix @ matrix_input
+            matrix_pred = normalize(matrix_pred)
                 
             # Add input and target
-            mlp_inputs.append(input_vec + matrix_vec)
+            mlp_inputs.append(input_vec + matrix_pred.tolist())
             mlp_targets.append(mlp_target)
         
         # Train MLP network
@@ -294,7 +283,7 @@ class GlpNetwork:
         mlp_pred = self.glp_network(mlp_input)
         mlp_pred = torch.clamp(mlp_pred, -10, 10)
         mlp_pred = F.normalize(mlp_pred, dim = 1)
-        loss = len(mlp_target) - torch.sum(F.cosine_similarity(mlp_pred, mlp_target))
+        loss = 1.0 - F.cosine_similarity(mlp_pred, mlp_target).mean()
         self.glp_network.opt.zero_grad()
         loss.backward()
         self.glp_network.opt.step()
@@ -336,13 +325,10 @@ class GlpNetwork:
             
             # Infer proposal
             with torch.no_grad():
-                matrix_pred = []
                 matrix_input = torch.tensor([encoded_input], dtype=torch.float32).squeeze()                
-                for predictor_matrix in self.predictor_matrices:
-                    pred = predictor_matrix @ matrix_input
-                    pred = normalize(pred)
-                    matrix_pred += pred.tolist()
-                mlp_input = torch.tensor([encoded_input + matrix_pred], dtype=torch.float32)
+                matrix_pred = self.predictor_matrix @ matrix_input
+                matrix_pred = normalize(matrix_pred)                
+                mlp_input = torch.tensor([encoded_input + matrix_pred.tolist()], dtype=torch.float32)
                 mlp_pred = self.glp_network(mlp_input).squeeze(0)
                 mlp_pred = normalize(mlp_pred)
 
@@ -368,10 +354,12 @@ class GlpNetwork:
             allowed = not grammar_blocked and not lemma_blocked
             if mlp_logits:
                 mlp_logits.sort(reverse=True)
+                mlp_distance = target_logit - mlp_logits[0]
+                mlp_rank = rank(mlp_logits, target_logit)
+                                    
                 evaluations.append(Evaluation(
                     target, num_candidates,
-                    target_logit - mlp_logits[0],
-                    rank(mlp_logits, target_logit),
+                    mlp_distance, mlp_rank,
                     allowed, grammar_blocked, lemma_blocked))
             else:
                 evaluations.append(Evaluation(
@@ -398,12 +386,9 @@ class GlpNetwork:
         with torch.no_grad():
             input_vec = self.encoder.encode_token(model_input)
             matrix_input = torch.tensor([input_vec], dtype=torch.float32)
-            matrix_vec = []
-            for predictor_matrix in self.predictor_matrices:
-                matrix_pred = predictor_matrix @ matrix_input.squeeze()
-                matrix_pred = normalize(matrix_pred)
-                matrix_vec += matrix_pred.tolist()
-            mlp_input = torch.tensor([input_vec + matrix_vec], dtype=torch.float32)
+            matrix_pred = self.predictor_matrix @ matrix_input.squeeze()
+            matrix_pred = normalize(matrix_pred)
+            mlp_input = torch.tensor([input_vec + matrix_pred.tolist()], dtype=torch.float32)
             prediction = self.glp_network(mlp_input).squeeze(0)
             prediction = normalize(prediction)
         
@@ -435,3 +420,6 @@ def score(embedding, prediction) -> float:
 # Determine rank
 def rank(logits, logit) -> int:
     return sum(l > logit for l in logits) + 1
+
+def emb_to_str(embedding: List[float]) -> str:
+    return ":".join([f"{emb:.5f}" for emb in embedding])

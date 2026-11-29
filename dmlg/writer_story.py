@@ -70,6 +70,6 @@ class WriterParams:
     cas_vector: List[float] = None # cas vector
     max_tokens: int = 70 # maximum grammar + lemma tokens per sentence
     max_attempts: int = 20000 # number of retry attempts to generate sentence
-    top_k: int = 30 # amount of eligible tokens with highest score for sampling
-    top_p: float = 0.2 # minimum fraction of highest probability that is eligible 
+    top_k: int = 50 # amount of eligible tokens with highest score for sampling
+    top_p: float = 0.1 # minimum fraction of highest probability that is eligible 
     temperature: float = 0.001 # small scoring bias to equalize token scoring

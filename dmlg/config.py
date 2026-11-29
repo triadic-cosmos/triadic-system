@@ -21,8 +21,8 @@ class Configuration:
     # ------------------------------------------------------------
     position_divider = 30
     paragraph_divider = 50
-    lemma_history: int = 32
-    grammar_history: int = 32
+    lemma_history: int = 64
+    grammar_history: int = 64
 
     # ------------------------------------------------------------
     # Curriculum parameters
@@ -34,8 +34,8 @@ class Configuration:
     # ------------------------------------------------------------
     # Training parameters
     # ------------------------------------------------------------
-    matrix_multiplier = 30
-    mlp_multiplier = 30
+    matrix_epochs = 5
+    mlp_epochs_multiplier = 10
     show_epochs_step: int = 1000
     matrix_decay: float = 0.99999
     matrix_learning_rate: float = 0.001

@@ -84,16 +84,15 @@ class WriterAgent:
     # Learning and curriculum training
     # ------------------------------------------------------------
                 
-    def train_matrix(self, curriculum: Curriculum, random_epochs: int):
-        # Train sentences using random order
-        for epoch in range(1, random_epochs + 1):
-            sentence: CurriculumSentence = curriculum.get_random_sentence(self.rng)
-            self.glp_network.learn_sentence_matrix(sentence.sample)
-            self.training.matrix_count += len(sentence.tokens)                
-            if epoch % self.configuration.show_epochs_step == 0:
-                print(epoch)
+    def train_matrix(self, curriculum: Curriculum, epochs: int):
+        # Train all curriculum sentences in order
+        for epoch in range(1, epochs + 1):
+            for sentence in curriculum.sentences:
+                self.glp_network.learn_sentence_matrix(sentence.sample)
+                self.training.matrix_count += len(sentence.tokens)
+            print(f"matrix epoch {epoch}")
 
-        self.training.matrix_epochs += random_epochs
+        self.training.matrix_epochs += epochs
 
     def train_mlp(self, curriculum: Curriculum, random_epochs: int):
         # Train sentences using random order

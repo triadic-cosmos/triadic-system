@@ -25,9 +25,6 @@ OUTPUT_FILENAME: str = "_output.txt"
 class TrainingBatchBuilder:
     agent: WriterAgent
 
-    def update_context(self, sentence: CurriculumSentence, context: ContextWindow):
-        context.start_sentence()
-
     def build_sentence(self, index: int, sentence: CurriculumSentence, line_position: List[float], context: ContextWindow):
         # Create model input
         model_input = ModelInput(context.copy(), line_position, True, True)
@@ -39,8 +36,8 @@ class TrainingBatchBuilder:
         # Update context
         for token in target_tokens:
             context.add_target_token(token)
-        self.update_context(sentence, context)
-        context.update_sentence_memory(target_tokens)        
+        context.update_sentence_memory(target_tokens)
+        context.start_sentence()
 
         # Create training sample
         sentence.sample = TrainingSampleSentence(model_input, target_tokens)
@@ -147,9 +144,9 @@ class AgentBuilder:
             curriculum, self.configuration.get_cas_vector_size())
 
         sentences = len(combined_curriculum.sentences)
-        matrix_epochs = environment.configuration.matrix_multiplier * sentences
+        matrix_epochs = environment.configuration.matrix_epochs
         matrix_epochs -= agent.training.matrix_epochs
-        mlp_epochs = environment.configuration.mlp_multiplier * sentences
+        mlp_epochs = environment.configuration.mlp_epochs_multiplier * sentences
         mlp_epochs -= agent.training.mlp_epochs
         print(f"matrix epochs = {matrix_epochs}")
         print(f"MLP epochs = {mlp_epochs}")
