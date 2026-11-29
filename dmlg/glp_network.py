@@ -18,8 +18,7 @@ from .tokens import (
     TargetToken,
     TokenLogit,
     TokenPage,
-    LemmaEmbeddingDictionary,
-    PositionEmbeddingDictionary
+    LemmaEmbeddingDictionary
 )
 
 RULE_BASED: RuleBasedFilter = RuleBasedFilter()
@@ -50,7 +49,6 @@ class GlpNetwork:
     glp_network: NeuralNetwork = field(init=False)
 
     lemma_embedding_dict: LemmaEmbeddingDictionary = field(init=False)
-    position_embedding_dict: PositionEmbeddingDictionary = field(init=False)
 
     page_list: List[TokenPage] = field(default_factory=list)
     pages: dict = field(default_factory=dict)
@@ -58,7 +56,6 @@ class GlpNetwork:
     def __post_init__(self):
         self.encoder = InputEncoder()
         self.lemma_embedding_dict = self.create_lemma_embedding_dictionary()
-        self.position_embedding_dict = self.create_position_embedding_dictionary()
 
         input_size = self.configuration.generator_token_input_size()
 
@@ -67,7 +64,7 @@ class GlpNetwork:
             input_size + self.configuration.get_embedding_size(),
             self.configuration.first_hidden_size,
             self.configuration.other_hidden_size,
-            self.configuration.position_embedding_dimension
+            self.configuration.token_embedding_dimension
         )
 
         # Predictor matrices
@@ -155,9 +152,6 @@ class GlpNetwork:
             self.configuration.token_embedding_dimension,
             self.configuration.token_embedding_amount)
     
-    def create_position_embedding_dictionary(self) -> PositionEmbeddingDictionary:
-        return PositionEmbeddingDictionary(self.configuration.position_embedding_dimension)
-
     # ------------------------------------------------------------
     # Model merging
     # ------------------------------------------------------------
@@ -278,10 +272,7 @@ class GlpNetwork:
         for target in sample.target_tokens:
             input_vec = self.encoder.encode_token(model_input)
             page: TokenPage = self.pages.get(model_input.window.last_token().text, self.page_list[0])            
-            target_position: int = page.get_token_position(target)
-            if target_position < 0:
-                print(target)
-            mlp_target = self.position_embedding_dict.get_embedding(target_position)            
+            mlp_target = self.lemma_embedding_dict.get_embedding(target).embedding.first()
             model_input.window.add_target_token(target)
             
             # Add prediction of matrix to MLP input vector
@@ -361,8 +352,7 @@ class GlpNetwork:
             
             # Check all possible output tokens for page
             for tok in filtered_candidates:
-                position = page.get_token_position(tok)
-                embedding = self.position_embedding_dict.get_embedding(position)
+                embedding = self.lemma_embedding_dict.get_embedding(tok).embedding.first()
                 mlp_logit = score(embedding, mlp_pred)
                 
                 if tok == target:
@@ -420,10 +410,10 @@ class GlpNetwork:
         # Create all eligible target token pairs
         page_pairs: List[TokenLogit] = []
         page: TokenPage = self.pages.get(model_input.window.last_token().text, self.page_list[0])
-        for position, tok in enumerate(page.output_tokens):
+        for tok in page.output_tokens:
             if not tok.grammar.text in incompatible_grammar and \
                not tok.lemma.lower_text in incompatible_lemma:
-                    embedding = self.position_embedding_dict.get_embedding(position)
+                    embedding = self.lemma_embedding_dict.get_embedding(tok).embedding.first()
                     logit = score(embedding, prediction)
                     page_pairs.append(TokenLogit(token=tok, logit=logit))
 

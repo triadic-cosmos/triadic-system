@@ -110,8 +110,6 @@ ALL_PUNCTIATION_TOKENS = {
     "<COMMA>"
 }
 
-MAX_POSITION = 50000
-
 # ============================================================
 # Token Embedding 
 # ============================================================
@@ -408,25 +406,3 @@ class LemmaEmbeddingDictionary:
         embedding = LearnedTokenEmbedding.create_from_id(key, self.dimension, self.amount)
         self.embeddings[key] = embedding
         return embedding
-
-# ============================================================
-# PositionEmbeddingDictionary
-# ============================================================
-
-class PositionEmbeddingDictionary:
-    def __init__(self, dimension: int):
-        self.embeddings: List[List[float]] = []
-        self.dimension = dimension
-
-    def clear(self):
-        self.embeddings.clear()
-
-    def get_embedding(self, position: int) -> List[float]:
-        if position < 0 or position >= MAX_POSITION:
-            raise ValueError(f"Invalid token position {position}!")
-        size = len(self.embeddings)
-        while size <= position:
-            embedding = LearnedTokenEmbedding.create_from_id(size, self.dimension, 1)
-            self.embeddings.append(embedding.embedding.first())
-            size += 1
-        return self.embeddings[position]

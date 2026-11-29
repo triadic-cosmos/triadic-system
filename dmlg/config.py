@@ -13,7 +13,6 @@ class Configuration:
     other_hidden_size: int = 128
     token_embedding_dimension: int = 16
     token_embedding_amount: int = 1
-    position_embedding_dimension: int = 48
     total_pages: int = 1000000
     max_page_input_size: int = 1
     
@@ -22,8 +21,8 @@ class Configuration:
     # ------------------------------------------------------------
     position_divider = 30
     paragraph_divider = 50
-    lemma_history: int = 12
-    grammar_history: int = 12
+    lemma_history: int = 32
+    grammar_history: int = 32
 
     # ------------------------------------------------------------
     # Curriculum parameters
@@ -35,8 +34,8 @@ class Configuration:
     # ------------------------------------------------------------
     # Training parameters
     # ------------------------------------------------------------
-    matrix_multiplier = 20
-    mlp_multiplier = 20
+    matrix_multiplier = 30
+    mlp_multiplier = 30
     show_epochs_step: int = 1000
     matrix_decay: float = 0.99999
     matrix_learning_rate: float = 0.001
