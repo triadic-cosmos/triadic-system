@@ -310,7 +310,10 @@ class WriterAgent:
                 return outputs[0]
             
         # top-k pairs
-        candidates = outputs[:params.top_k]
+        if model_input.window.last_token().at_start():
+            candidates = outputs[:params.first_top_k]
+        else:        
+            candidates = outputs[:params.top_k]
         temperature = params.temperature
         logits = [c.logit for c in candidates]
         min_logit = min(logits)

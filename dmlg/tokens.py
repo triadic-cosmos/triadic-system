@@ -197,6 +197,9 @@ class Token:
     def is_paragraph(self) -> bool:
         return self._text == "<SOP>"
 
+    def at_start(self) -> bool:
+        return self.is_eol() or self.is_chapter() or self.is_paragraph()
+
     def is_terminal(self) -> bool:
         return self._text in TERMINAL_TOKENS
 
