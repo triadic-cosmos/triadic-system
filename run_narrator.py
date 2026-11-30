@@ -12,19 +12,18 @@ from engine.triadic_llm import TriadicLLM
 from dmlg import WriterParams, DATA_FOLDER
 
 # Parameters
-MODELS = ["alice"]
+MODELS = ["hyde"]
 MODEL_PREFIXES = ["base"]
-PREFIXES = ["run2"]
+PREFIXES = ["run1"]
 CAS_VECTORS = [None]
-MAX_CHAPTERS = 100
+MAX_CHAPTERS = 2
 MAX_RETRIES = 10
 DRAFT = False
 PROMPT = False
-TRANSFORM = True
+TRANSFORM = False
 ITERATIVE = True
 LEMMA_BLACKLIST = {}
 SUFFIX = "_transform_book" if TRANSFORM else "_iter_book" if PROMPT or ITERATIVE else "_book"
-NUM_LINES = 50 if TRANSFORM else 1000
 
 WORLD_PROMPT = (
 "The main characters are Dr Minsky as chief scientist and Alice as CEO. "
@@ -61,7 +60,6 @@ for index in range(len(PREFIXES)):
         draft=DRAFT)
     
     writer_params: WriterParams = WriterParams(
-        lines = NUM_LINES,
         max_chapters = MAX_CHAPTERS,
         lemma_blacklist = LEMMA_BLACKLIST,
         cas_vector = cas_vector

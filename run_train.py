@@ -5,7 +5,7 @@ import time
 
 MODEL = "hyde"
 PREFIX = "base"
-TRAIN = False
+TRAIN = True
 CAS_VECTOR_SIZE = 0
 
 # Training a dataset model with epoch variants

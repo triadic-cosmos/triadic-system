@@ -18,6 +18,9 @@ class CurriculumSentence:
     tokens: List[Token]
     natural: str
 
+    def starts_chapter(self) -> bool:
+        return self.tokens[0].is_chapter()
+
     def starts_paragraph(self) -> bool:
         return self.tokens[0].is_paragraph()
 

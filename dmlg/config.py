@@ -20,7 +20,8 @@ class Configuration:
     # Context parameters
     # ------------------------------------------------------------
     position_divider = 30
-    paragraph_divider = 50
+    chapter_divider = 100
+    paragraph_divider = 30
     lemma_history: int = 64
     grammar_history: int = 64
 

@@ -25,7 +25,7 @@ OUTPUT_FILENAME: str = "_output.txt"
 class TrainingBatchBuilder:
     agent: WriterAgent
 
-    def build_sentence(self, index: int, sentence: CurriculumSentence, line_position: List[float], context: ContextWindow):
+    def build_sentence(self, sentence: CurriculumSentence, line_position: List[float], context: ContextWindow):
         # Create model input
         model_input = ModelInput(context.copy(), line_position, True, True)
             
@@ -47,10 +47,10 @@ class TrainingBatchBuilder:
         total_samples: int = 0
 
         for pos, curriculum in enumerate(curriculum_list):
-            line: int = 0
+            chapter_line: int = 0
             paragraph_line: int = 0
+            chapter_divider: int = self.agent.configuration.chapter_divider
             paragraph_divider: int = self.agent.configuration.paragraph_divider
-            last_line = len(curriculum.sentences) - 1
             context = self.agent.new_context()
             if cas_vector_size > 0:
                 cas_vector = [0] * cas_vector_size
@@ -59,12 +59,16 @@ class TrainingBatchBuilder:
                 context.set_cas_vector(cas_vector)
             
             for sentence in curriculum.sentences:
+                if sentence.starts_chapter():
+                    chapter_line = 0
+                    paragraph_line = 0
                 if sentence.starts_paragraph():
                     paragraph_line = 0
-                line_position = [line / last_line, paragraph_line / paragraph_divider]                                
-                self.build_sentence(line, sentence, line_position, context)
+                line_position = [chapter_line / chapter_divider,
+                                 paragraph_line / paragraph_divider]                                
+                self.build_sentence(sentence, line_position, context)
                 total_samples += len(sentence.sample.target_tokens)
-                line += 1
+                chapter_line += 1
                 paragraph_line += 1
                 combined_curriculum.sentences.append(sentence)
                             

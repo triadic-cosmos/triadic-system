@@ -394,18 +394,18 @@ class WriterAgent:
         ctx.start_sentence()        
         ctx.update_sentence_memory(sentence.target_tokens)
 
-    def write_chapter(self, line_nr: int, max_lines: int, ctx: ContextWindow, params: WriterParams) -> WriterStory:
+    def write_chapter(self, ctx: ContextWindow, params: WriterParams) -> WriterStory:
         chapter_lines = 0
+        chapter_divider = self.configuration.chapter_divider
         paragraph_lines = 0
         paragraph_divider = self.configuration.paragraph_divider
-        fraction_multiplier: float = (params.to_line_fraction - params.from_line_fraction) / (params.lines - 1)
         sentences = []
         writer_sentences = []
 
         for _ in range(params.max_attempts):
             # Initialize model input
             ctx.clear_current_sentence()            
-            line_position = [params.from_line_fraction + line_nr * fraction_multiplier, paragraph_lines / paragraph_divider]
+            line_position = [chapter_lines / chapter_divider, paragraph_lines / paragraph_divider]
             allow_paragraph = paragraph_lines >= params.min_lines_paragraph
             allow_chapter = chapter_lines >= params.min_lines_chapter and allow_paragraph
             model_input = ModelInput(ctx, line_position, allow_chapter, allow_paragraph)
@@ -420,11 +420,10 @@ class WriterAgent:
             sentences.append(sentence.natural)
             writer_sentences.append(sentence)
             self.update_context(ctx, sentence)
-            if len(sentences) >= max_lines:
+            if len(sentences) >= params.max_lines_chapter:
                 break
 
             # Update the line number
-            line_nr += 1
             if sentence.tokens[0].text == Token.SOP.text:
                 chapter_lines += 1
                 paragraph_lines = 0
@@ -445,11 +444,10 @@ class WriterAgent:
         
         chapters: int = 0
         line_nr: int = 0
-        lines: int = params.lines
         chapter_lines = 0
+        chapter_divider = self.configuration.chapter_divider
         paragraph_lines = 0
         paragraph_divider = self.configuration.paragraph_divider
-        fraction_multiplier: float = (params.to_line_fraction - params.from_line_fraction) / (lines - 1)
 
         # Prompt injection
         if params.prompt is not None and len(params.prompt) > 0:
@@ -467,7 +465,7 @@ class WriterAgent:
         for _ in range(params.max_attempts):
             ctx.clear_current_sentence()
 
-            line_position = [params.from_line_fraction + line_nr * fraction_multiplier, paragraph_lines / paragraph_divider]
+            line_position = [chapter_lines / chapter_divider, paragraph_lines / paragraph_divider]
             allow_paragraph = paragraph_lines >= params.min_lines_paragraph
             allow_chapter = chapter_lines >= params.min_lines_chapter and allow_paragraph
             model_input = ModelInput(ctx, line_position, allow_chapter, allow_paragraph)
@@ -489,14 +487,12 @@ class WriterAgent:
 
             # Update line information
             line_nr += 1
-            if line_nr == lines:
-                break            
             if sentence.tokens[0].text == Token.SOC.text or \
                chapter_lines >= params.max_lines_chapter:
                 chapter_lines = 0
                 paragraph_lines = 0
                 chapters += 1
-                if line_nr + params.min_lines_chapter > lines or \
+                if line_nr + params.min_lines_chapter > params.max_lines or \
                    chapters >= params.max_chapters:
                     # Remove the new chapter
                     writer_sentences.pop()

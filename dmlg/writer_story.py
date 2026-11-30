@@ -56,20 +56,18 @@ class WriterStory:
 @dataclass
 class WriterParams:
     amount: int = 1 # number of books
-    lines: int = 1000 # lines per book
+    max_lines: int = 1000 # maximum lines per book
     min_lines_chapter: int = 20 # minimum lines per chapter
     max_lines_chapter: int = 40 # maximum lines per chapter 
     min_lines_paragraph: int = 3 # minimum lines per paragraph
     min_words: int = 8 # minimum words per sentence
     max_words: int = 25 # maximum words per sentence
     max_chapters: int = 1000 # maximum number of chapters
-    from_line_fraction: float = 0.0 # start line fraction
-    to_line_fraction: float = 1.0 # end line fraction
     prompt: List[str] = None # prompt lines
     lemma_blacklist: Set[str] = None # blacklisted lemma set
     cas_vector: List[float] = None # cas vector
     max_tokens: int = 70 # maximum grammar + lemma tokens per sentence
     max_attempts: int = 20000 # number of retry attempts to generate sentence
-    top_k: int = 50 # amount of eligible tokens with highest score for sampling
-    top_p: float = 0.1 # minimum fraction of highest probability that is eligible 
+    top_k: int = 20 # amount of eligible tokens with highest score for sampling
+    top_p: float = 0.2 # minimum fraction of highest probability that is eligible 
     temperature: float = 0.001 # small scoring bias to equalize token scoring

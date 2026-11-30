@@ -6,8 +6,8 @@ import time
 
 MODEL = "hyde"
 PREFIX = "base"
-NUM_LINES = 1000
-MAX_CHAPTERS = 10
+MAX_LINES = 1000
+MAX_CHAPTERS = 100
 LEMMA_BLACKLIST = {"mr", "dr"}
 PROMPT = []
 CAS_VECTOR = [1] * 0
@@ -19,7 +19,7 @@ print("Generating books...")
 
 writer: TriadicWriter = TriadicWriter(MODEL, PREFIX)
 params: WriterParams = WriterParams(
-    lines = NUM_LINES,
+    max_lines = MAX_LINES,
     max_chapters = MAX_CHAPTERS,
     prompt = PROMPT,
     lemma_blacklist = LEMMA_BLACKLIST,

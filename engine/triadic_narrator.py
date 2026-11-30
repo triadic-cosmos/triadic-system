@@ -240,16 +240,14 @@ class TriadicIterativeNarrator:
                 ctx.set_cas_vector(self.writer_params.cas_vector)
             
             chapter_nr = 1
-            line_nr = 0
             previous_chapter = self.start_chapter
             
-            while chapter_nr <= self.params.max_chapters and line_nr < self.writer_params.lines:
-                print(f"Generating chapter {chapter_nr} at line {line_nr}")
+            while chapter_nr <= self.params.max_chapters:
+                print(f"Generating chapter {chapter_nr}")
                 
                 # Generate chapter
                 copy_ctx = ctx.copy()
-                story: WriterStory = self.writer.agent.write_chapter(
-                    line_nr, self.params.max_lines, copy_ctx, self.writer_params)
+                story: WriterStory = self.writer.agent.write_chapter(copy_ctx, self.writer_params)
                 chapter = TriadicNarratorChapter(story.to_natural())
                 print(f"Generated chapter has {len(chapter.original_sentences)} lines")                
 
@@ -339,7 +337,6 @@ class TriadicIterativeNarrator:
                 output_file.flush()
 
                 # Advance to the next chapter
-                line_nr += len(chapter.original_sentences)
                 previous_chapter = chapter                
                 chapter_nr += 1
                 ctx = copy_ctx
@@ -367,16 +364,15 @@ class TriadicPromptNarrator:
                 ctx.set_cas_vector(self.writer_params.cas_vector)
             
             chapter_nr = 1
-            line_nr = 0
             previous_chapter = self.start_chapter
             
-            while chapter_nr <= self.params.max_chapters and line_nr < self.writer_params.lines:
-                print(f"Generating chapter {chapter_nr + self.chapter_increment} at line {line_nr}")
+            while chapter_nr <= self.params.max_chapters:
+                print(f"Generating chapter {chapter_nr + self.chapter_increment}")
                 
                 # Generate chapter
                 copy_ctx = ctx.copy()
                 story: WriterStory = self.writer.agent.write_chapter(
-                    line_nr, self.params.max_lines, copy_ctx, self.writer_params)
+                    copy_ctx, self.writer_params)
                 chapter = TriadicNarratorChapter(story.to_natural())
                 print(f"Generated chapter has {len(chapter.original_sentences)} lines")
                 
@@ -513,7 +509,6 @@ class TriadicPromptNarrator:
                 output_file.flush()
                 
                 # Advance to the next chapter
-                line_nr += len(chapter.original_sentences)
                 previous_chapter = chapter                
                 chapter_nr += 1
                 ctx = copy_ctx
