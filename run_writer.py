@@ -11,6 +11,7 @@ MAX_CHAPTERS = 100
 LEMMA_BLACKLIST = {"mr", "dr"}
 PROMPT = []
 CAS_VECTOR = [1] * 0
+MATRIX = False
 
 # Generation main using keywords, prompt and beam search
 start = time.perf_counter()
@@ -23,7 +24,8 @@ params: WriterParams = WriterParams(
     max_chapters = MAX_CHAPTERS,
     prompt = PROMPT,
     lemma_blacklist = LEMMA_BLACKLIST,
-    cas_vector = CAS_VECTOR
+    cas_vector = CAS_VECTOR,
+    matrix = MATRIX
 )
 writer.write(params)
 

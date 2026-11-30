@@ -62,7 +62,7 @@ class GlpNetwork:
 
         # MLP network
         self.glp_network = NeuralNetwork(
-            input_size + self.configuration.get_embedding_size(),
+            input_size,
             self.configuration.first_hidden_size,
             self.configuration.other_hidden_size,
             output_size
@@ -264,14 +264,9 @@ class GlpNetwork:
             page: TokenPage = self.pages.get(model_input.window.last_token().text, self.page_list[0])            
             mlp_target = self.lemma_embedding_dict.get_embedding(target).embedding.flatten()
             model_input.window.add_target_token(target)
-            
-            # Use matrix predictor on input
-            matrix_input = torch.tensor([input_vec], dtype=torch.float32).squeeze()
-            matrix_pred = self.predictor_matrix @ matrix_input
-            matrix_pred = normalize(matrix_pred)
-                
+                            
             # Add input and target
-            mlp_inputs.append(input_vec + matrix_pred.tolist())
+            mlp_inputs.append(input_vec) 
             mlp_targets.append(mlp_target)
         
         # Train MLP network
@@ -323,10 +318,7 @@ class GlpNetwork:
             
             # Infer proposal
             with torch.no_grad():
-                matrix_input = torch.tensor([encoded_input], dtype=torch.float32).squeeze()                
-                matrix_pred = self.predictor_matrix @ matrix_input
-                matrix_pred = normalize(matrix_pred)                
-                mlp_input = torch.tensor([encoded_input + matrix_pred.tolist()], dtype=torch.float32)
+                mlp_input = torch.tensor([encoded_input], dtype=torch.float32)
                 mlp_pred = self.glp_network(mlp_input).squeeze(0)
                 mlp_pred = normalize(mlp_pred)
 
@@ -383,11 +375,11 @@ class GlpNetwork:
         # Infer proposal 
         with torch.no_grad():
             input_vec = self.encoder.encode_token(model_input)
-            matrix_input = torch.tensor([input_vec], dtype=torch.float32)
-            matrix_pred = self.predictor_matrix @ matrix_input.squeeze()
-            matrix_pred = normalize(matrix_pred)
-            mlp_input = torch.tensor([input_vec + matrix_pred.tolist()], dtype=torch.float32)
-            prediction = self.glp_network(mlp_input).squeeze(0)
+            input_vec = torch.tensor([input_vec], dtype=torch.float32)
+            if params.matrix:
+                prediction = self.predictor_matrix @ input_vec.squeeze()
+            else:
+                prediction = self.glp_network(input_vec).squeeze(0)            
             prediction = normalize(prediction)
         
         # Create all eligible target token pairs
