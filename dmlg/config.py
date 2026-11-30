@@ -35,7 +35,7 @@ class Configuration:
     # Training parameters
     # ------------------------------------------------------------
     matrix_epochs = 5
-    mlp_epochs_multiplier = 10
+    mlp_epochs_multiplier = 20
     show_epochs_step: int = 1000
     matrix_decay: float = 0.99999
     matrix_learning_rate: float = 0.001

@@ -58,20 +58,18 @@ class GlpNetwork:
         self.lemma_embedding_dict = self.create_lemma_embedding_dictionary()
 
         input_size = self.configuration.generator_token_input_size()
+        output_size = self.configuration.get_embedding_size()
 
         # MLP network
         self.glp_network = NeuralNetwork(
             input_size + self.configuration.get_embedding_size(),
             self.configuration.first_hidden_size,
             self.configuration.other_hidden_size,
-            self.configuration.token_embedding_dimension
+            output_size
         )
 
         # Predictor matrix
-        self.predictor_matrix = torch.empty(
-            self.configuration.token_embedding_dimension,
-            input_size
-        )
+        self.predictor_matrix = torch.empty(output_size, input_size)
         torch.nn.init.normal_(self.predictor_matrix, mean=0.0, std=0.01)
 
     # ------------------------------------------------------------
@@ -237,7 +235,7 @@ class GlpNetwork:
                 input_vec = torch.tensor([encoded_input], dtype=torch.float32)
 
                 # Output vectors
-                embedding = self.lemma_embedding_dict.get_embedding(target).embedding.first()
+                embedding = self.lemma_embedding_dict.get_embedding(target).embedding.flatten()
                 output_vec = torch.tensor([embedding], dtype=torch.float32)
                                     
                 # Calculate delta
@@ -264,7 +262,7 @@ class GlpNetwork:
         for target in sample.target_tokens:
             input_vec = self.encoder.encode_token(model_input)
             page: TokenPage = self.pages.get(model_input.window.last_token().text, self.page_list[0])            
-            mlp_target = self.lemma_embedding_dict.get_embedding(target).embedding.first()
+            mlp_target = self.lemma_embedding_dict.get_embedding(target).embedding.flatten()
             model_input.window.add_target_token(target)
             
             # Use matrix predictor on input
@@ -338,7 +336,7 @@ class GlpNetwork:
             
             # Check all possible output tokens for page
             for tok in filtered_candidates:
-                embedding = self.lemma_embedding_dict.get_embedding(tok).embedding.first()
+                embedding = self.lemma_embedding_dict.get_embedding(tok).embedding.flatten()
                 mlp_logit = score(embedding, mlp_pred)
                 
                 if tok == target:
@@ -398,7 +396,7 @@ class GlpNetwork:
         for tok in page.output_tokens:
             if not tok.grammar.text in incompatible_grammar and \
                not tok.lemma.lower_text in incompatible_lemma:
-                    embedding = self.lemma_embedding_dict.get_embedding(tok).embedding.first()
+                    embedding = self.lemma_embedding_dict.get_embedding(tok).embedding.flatten()
                     logit = score(embedding, prediction)
                     page_pairs.append(TokenLogit(token=tok, logit=logit))
 

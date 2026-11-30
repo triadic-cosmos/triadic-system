@@ -174,6 +174,8 @@ class WriterAgent:
         if verbose:
             print(f"\n=== Evaluation ===")
             self.training.show()
+            print(f"input size = {self.configuration.generator_token_input_size()}")
+            print(f"output size = {self.configuration.get_embedding_size()}")
             print("--- Curriculum ---")
             print(f"sentences = {sentences}")
             print(f"samples = {samples}")        
@@ -194,7 +196,7 @@ class WriterAgent:
             print(f"relative avg = {sum(relative) / samples:.3f}")
             print(f"relative median = {relative[median_index]:.3f}")
             print("--- Top Rank ---")
-            print(f"distance = {total_logit:.5f}")            
+            print(f"distance = {total_logit:.2f}")            
             print(f"percent = {percent:.2f} %")            
             print(f"top = {top_rank}")
             print(f"not top = {not_top_rank}")

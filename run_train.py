@@ -3,9 +3,9 @@ from engine.triadic_trainer import TriadicTrainer
 
 import time
 
-MODEL = "planet"
+MODEL = "hyde"
 PREFIX = "base"
-TRAIN = True
+TRAIN = False
 CAS_VECTOR_SIZE = 0
 
 # Training a dataset model with epoch variants
