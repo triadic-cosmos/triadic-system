@@ -119,7 +119,7 @@ class TriadicNarratorParams:
     max_paragraph_sentences: int = 30
     min_score: int = 85
     min_draft_score: int = 50
-    min_transition_score: int = 90
+    min_transition_score: int = 85
     evaluations: int = 2
     max_retries: int = 10
     max_lines: int = 40
@@ -651,7 +651,7 @@ class TriadicTransformNarrator:
         configuration.lemma_history = 16
         configuration.grammar_history = 16
         configuration.matrix_epochs = 0
-        configuration.mlp_multiplier = 30
+        configuration.mlp_multiplier = 50
 
         # Build curriculum for chapters
         builder: AgentBuilder = AgentBuilder(configuration)
@@ -684,7 +684,7 @@ class TriadicTransformNarrator:
             print(f"sentences = {sentences}")
 
             # Train agent
-            matrix_epochs = configuration.matrix_multiplier * sentences            
+            matrix_epochs = configuration.matrix_epochs
             print(f"Training matrix for {matrix_epochs} epochs")            
             agent.train_matrix(combined, matrix_epochs)
             mlp_epochs = configuration.mlp_multiplier * sentences

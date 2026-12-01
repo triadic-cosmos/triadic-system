@@ -52,7 +52,7 @@ class ModelEvaluation:
         print(f"\n=== Evaluation ===")
         print(f"matrix epochs = {self.matrix_epochs}")
         print(f"MLP epochs = {self.mlp_epochs}")
-        print(f"top rank = {self.mlp_percent:.2f} %")            
+        print(f"top rank = {self.percent:.2f} %")            
         print(f"reciprocal avg = {self.avg_reciprocal_rank:.3f}")
 
 @dataclass

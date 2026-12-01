@@ -6,8 +6,8 @@ import time
 
 MODEL = "hyde"
 PREFIX = "base"
-MAX_LINES = 1000
-MAX_CHAPTERS = 100
+MAX_LINES = 3000
+MAX_CHAPTERS = 50
 LEMMA_BLACKLIST = {"mr", "dr"}
 PROMPT = []
 CAS_VECTOR = [1] * 0
