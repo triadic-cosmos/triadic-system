@@ -397,6 +397,49 @@ class WriterAgent:
         ctx.start_sentence()        
         ctx.update_sentence_memory(sentence.target_tokens)
 
+    def write_paragraph(self, chapter_lines: int, ctx: ContextWindow, params: WriterParams) -> WriterStory:
+        chapter_divider = self.configuration.chapter_divider
+        paragraph_lines = 0
+        paragraph_divider = self.configuration.paragraph_divider
+        sentences = []
+        writer_sentences = []
+        chapter: bool = False
+
+        for _ in range(params.max_attempts):
+            # Initialize model input
+            ctx.clear_current_sentence()            
+            line_position = [chapter_lines / chapter_divider, paragraph_lines / paragraph_divider]
+            allow_paragraph = paragraph_lines >= params.min_lines_paragraph
+            allow_chapter = chapter_lines >= params.min_lines_chapter and allow_paragraph
+            model_input = ModelInput(ctx, line_position, allow_chapter, allow_paragraph)
+            
+            # Generate next sentence
+            sentence = self.generate_sentence(params, model_input, sentences)
+            if not sentence:
+                continue
+ 
+            # Check for new chapter or paragraph
+            first_grammar = sentence.target_tokens[0].grammar
+            if first_grammar.is_chapter():
+                # Next chapter is reached                
+                chapter = True
+                break
+            if first_grammar.is_paragraph():
+                # Next paragraph is reached
+                break
+            
+            # Update sentences
+            sentences.append(sentence.natural)
+            writer_sentences.append(sentence)
+            self.update_context(ctx, sentence)
+            chapter_lines += 1
+            paragraph_lines += 1
+        
+        story = WriterStory(writer_sentences)
+        story.chapter = chapter
+        self.fix_story(story)
+        return story
+                
     def write_chapter(self, ctx: ContextWindow, params: WriterParams) -> WriterStory:
         chapter_lines = 0
         chapter_divider = self.configuration.chapter_divider

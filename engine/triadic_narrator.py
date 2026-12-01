@@ -34,6 +34,20 @@ FIX_PROMPT = (
 "This is the chapter: "
 )
 
+FIX_PARAGRAPH_PROMPT = (
+"Use the material provided in the draft paragraph to write a paragraph. "
+"Make sure it is a proper follow-up story paragraph for the given previous paragraph! "
+"There is no need to repeat material from the previous paragraph. "
+"Ensure that the transition from previous to the new paragraph is smooth and logical. "
+"Make it narratively coherent, a literary masterpiece. "
+"Do not repeat anything from the supplied previous paragraph. "
+"Use purely descriptive sentences, no conversations. Do not add a title! "
+"$WORLD No explanations or references between parentheses. No formatting symbols. "
+"Avoid duplication. End the paragraph with a line containing: The End. "
+"This is the previous paragraph: "
+"$PREVIOUS This is the draft paragraph: "
+)
+
 SUMMARY_PROMPT = (
 "Transform the following draft book chapter into a detailed writing prompt. "
 "Preserve all important plot points, character interactions, themes, "
@@ -100,6 +114,9 @@ class TriadicNarratorParams:
     min_prompt_sentences: int = 10
     min_transition_sentences: int = 2
     max_transition_sentences: int = 15
+    min_paragraphs: int = 5
+    min_paragraph_sentences: int = 5
+    max_paragraph_sentences: int = 30
     min_score: int = 85
     min_draft_score: int = 50
     min_transition_score: int = 90
@@ -343,6 +360,93 @@ class TriadicIterativeNarrator:
 
             output_file.write(f"% Elapsed time : {time.perf_counter() - start:.1f} s\n\n")
 
+# Paragraph Iterative Narrator
+@dataclass
+class TriadicParagraphNarrator:
+    llm: TriadicLLM
+    writer: TriadicWriter
+    params: TriadicNarratorParams
+    writer_params: WriterParams
+    
+    def process_book(self):
+        print("Processing paragraph book")
+
+        with open(self.params.output_filename, self.params.write_mode, encoding='utf-8-sig') as output_file: 
+            start = time.perf_counter()
+            
+            ctx = self.writer.agent.new_context()
+            if self.writer_params.cas_vector:
+                ctx.set_cas_vector(self.writer_params.cas_vector)
+            
+            previous_paragraph = []
+            chapter_paragraphs = []
+            chapter_nr = 1
+            chapter_lines = 0
+            
+            while chapter_nr <= self.params.max_chapters:
+                print(f"Chapter {chapter_nr} at line {chapter_lines} and paragraph {len(chapter_paragraphs)}")
+                
+                # Generate next paragraph
+                copy_ctx = ctx.copy()
+                story: WriterStory = self.writer.agent.write_paragraph(
+                    chapter_lines, copy_ctx, self.writer_params)
+                paragraph: List[str] = story.to_sentences()
+                if len(paragraph) > self.params.max_paragraph_sentences or \
+                   len(paragraph) < self.params.min_paragraph_sentences:
+                    continue
+                
+                # Moderate paragraph
+                print(f"Generated paragraph has {len(paragraph)} lines")
+                for _ in range(self.params.max_retries):
+                    fix_prompt = FIX_PARAGRAPH_PROMPT \
+                        .replace("$PREVIOUS", " ".join(previous_paragraph)) \
+                        .replace("$WORLD", self.params.world_prompt) \
+                        + " ".join(paragraph)
+                    moderated = self.llm.moderate(fix_prompt, f"WRITE-{chapter_nr}",
+                        paragraph, self.params.max_tokens)
+                    if len(moderated) > 1:
+                        break
+                    moderated = None                
+                if not moderated:
+                    continue
+                
+                # Add moderated paragraph to chapter
+                print(f"Moderated paragraph has {len(moderated)} lines")                                    
+                chapter_lines += len(paragraph)
+                chapter_paragraphs.append(moderated)
+                previous_paragraph = moderated
+                ctx = copy_ctx
+                
+                # Check if chapter has ended
+                if story.chapter and len(chapter_paragraphs) >= self.params.min_paragraphs:
+                    # Generate title using first paragraph only
+                    for _ in range(self.params.max_retries):                            
+                        title = self.llm.generate_title(chapter_paragraphs[0], self.params.max_tokens)
+                        title = title.replace('"', "")
+                        if title != "Untitled":
+                            break
+                        title = None
+                    if not title:
+                        continue
+                    
+                    # Write chapter to output
+                    output_file.write(f"% CHAPTER {chapter_nr}\n")
+                    output_file.write(f"\chapter{{{title}}}\n\n")
+                    for index, paragraph in enumerate(chapter_paragraphs):
+                        output_file.write(f"% PARAGRAPH {index + 1}\n")                        
+                        for line in paragraph:
+                            output_file.write(line + "\n")
+                        output_file.write("\n")
+                    output_file.flush()
+                    
+                    # Move to next chapter
+                    chapter_paragraphs = []
+                    moderated_lines = []
+                    chapter_nr += 1
+                    chapter_lines = 0
+            
+            output_file.write(f"% Elapsed time : {time.perf_counter() - start:.1f} s\n\n")
+
 # Prompt Narrator
 @dataclass
 class TriadicPromptNarrator:
@@ -515,7 +619,7 @@ class TriadicPromptNarrator:
 
             output_file.write(f"% Elapsed time : {time.perf_counter() - start:.1f} s\n\n")
             return previous_chapter
-
+            
 # Transform Narrator
 @dataclass
 class TriadicTransformNarrator:
@@ -542,8 +646,11 @@ class TriadicTransformNarrator:
         configuration: Configuration = Configuration(self.model)
         configuration.first_hidden_size = 96
         configuration.other_hidden_size = 96
-        configuration.token_embedding_dimension = 48
-        configuration.matrix_multiplier = 15
+        configuration.token_embedding_dimension = 8
+        configuration.token_embedding_amount = 1
+        configuration.lemma_history = 16
+        configuration.grammar_history = 16
+        configuration.matrix_epochs = 0
         configuration.mlp_multiplier = 30
 
         # Build curriculum for chapters

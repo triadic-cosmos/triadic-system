@@ -3,6 +3,7 @@ from engine.triadic_narrator import (
     TriadicNarrator,
     TriadicIterativeNarrator,
     TriadicPromptNarrator,
+    TriadicParagraphNarrator,
     TriadicTransformNarrator,
     TriadicNarratorParams
 )
@@ -16,25 +17,21 @@ MODELS = ["hyde"]
 MODEL_PREFIXES = ["base"]
 PREFIXES = ["run1"]
 CAS_VECTORS = [None]
-MAX_CHAPTERS = 2
+MAX_CHAPTERS = 1000
 MAX_RETRIES = 10
+PARAGRAPH = True
 DRAFT = False
 PROMPT = False
 TRANSFORM = False
 ITERATIVE = True
-LEMMA_BLACKLIST = {}
+LEMMA_BLACKLIST = {"dr", "mr"}
 SUFFIX = "_transform_book" if TRANSFORM else "_iter_book" if PROMPT or ITERATIVE else "_book"
 
 WORLD_PROMPT = (
-"The main characters are Dr Minsky as chief scientist and Alice as CEO. "
-"The company or organization is called Mega Corp. "
-"The story revolves around a rapidly growing organization facing a critical transition that may determine its future. "
-"The organization's success is built on foundations that may be less stable than they appear. "
-"Internal and external groups increasingly question the concentration of influence and decision-making power within the organization. "
-"Public trust, transparency, and long-term sustainability are recurring themes. "
-"The characters must identify risks, solve emerging problems, and secure the future of the organization. "
-"Conflict should emerge from uncertainty, competing interests, and difficult strategic decisions. "
-"Add triadic influences using the knowledge, transformation, and structure triad where applicable. "
+"The main characters are Jekyll and Hyde. "
+"Where appropriate you can also use Alice as curious girl. "
+"For fun you can also use Timmy, the insatiable hungry raccoon with huge appetite. "
+"Strongly avoid using additional characters. "
 )
 
 # Main
@@ -48,7 +45,7 @@ for index in range(len(PREFIXES)):
     dataset_folder = DATA_FOLDER + model
     print(f"Processing book with prefix {prefix} and CAS {cas_vector}...")
 
-    if not TRANSFORM and (PROMPT or ITERATIVE):
+    if not TRANSFORM and (PROMPT or ITERATIVE or PARAGRAPH):
         writer: TriadicWriter = TriadicWriter(model, model_prefix)
 
     params: TriadicNarratorParams = TriadicNarratorParams(
@@ -66,7 +63,10 @@ for index in range(len(PREFIXES)):
     )
 
     # Create the desired narrator
-    if TRANSFORM:
+    if PARAGRAPH:
+        narrator: TriadicParagraphNarrator = TriadicParagraphNarrator(
+            llm, writer, params, writer_params)
+    elif TRANSFORM:
         narrator: TriadicTransformNarrator = TriadicTransformNarrator(
             llm, model, params, writer_params)
     elif PROMPT:

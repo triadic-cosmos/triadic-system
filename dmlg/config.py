@@ -9,8 +9,8 @@ class Configuration:
     # ------------------------------------------------------------
     # GLP model parameters
     # ------------------------------------------------------------
-    first_hidden_size: int = 256
-    other_hidden_size: int = 256
+    first_hidden_size: int = 128
+    other_hidden_size: int = 128
     token_embedding_dimension: int = 8
     token_embedding_amount: int = 1
     total_pages: int = 1000000
