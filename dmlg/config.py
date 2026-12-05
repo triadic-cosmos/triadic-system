@@ -9,9 +9,9 @@ class Configuration:
     # ------------------------------------------------------------
     # GLP model parameters
     # ------------------------------------------------------------
-    first_hidden_size: int = 128
-    other_hidden_size: int = 128
-    token_embedding_dimension: int = 8
+    first_hidden_size: int = 256
+    other_hidden_size: int = 256
+    token_embedding_dimension: int = 12
     token_embedding_amount: int = 1
     total_pages: int = 1000000
     max_page_input_size: int = 1
@@ -36,7 +36,7 @@ class Configuration:
     # Training parameters
     # ------------------------------------------------------------
     matrix_epochs = 1
-    mlp_epochs_multiplier = 100
+    mlp_epochs_multiplier = 30
     show_epochs_step: int = 1000
     matrix_decay: float = 0.99999
     matrix_learning_rate: float = 0.001

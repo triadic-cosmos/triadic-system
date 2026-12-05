@@ -81,6 +81,11 @@ class ContextWindow:
         if self._current_tokens:
             return self._current_tokens[-1].lemma
         return Token.EOL
+    
+    def last_target_token(self) -> TargetToken:
+        if self._current_tokens:
+            return self.current_tokens[-1]
+        return TargetToken.EOL
 
     def forelast_token(self) -> Token:
         if self._current_tokens:

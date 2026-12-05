@@ -10,7 +10,7 @@ import torch.nn.functional as F
 from .config import Configuration
 from .writer_story import WriterParams
 from .context import ModelInput, InputEncoder
-from .neural import NeuralNetwork
+from .basic_neural import BasicNeuralNetwork
 from .training import TrainingSampleSentence
 from .rulebased import RuleBasedFilter
 from .tokens import (
@@ -46,7 +46,7 @@ class GlpNetwork:
     configuration: Configuration
     encoder: InputEncoder = field(init=False)
 
-    glp_network: NeuralNetwork = field(init=False)
+    glp_network: BasicNeuralNetwork = field(init=False)
 
     lemma_embedding_dict: LemmaEmbeddingDictionary = field(init=False)
 
@@ -61,7 +61,7 @@ class GlpNetwork:
         output_size = self.configuration.get_embedding_size()
 
         # MLP network
-        self.glp_network = NeuralNetwork(
+        self.glp_network = BasicNeuralNetwork(
             input_size,
             self.configuration.first_hidden_size,
             self.configuration.other_hidden_size,
