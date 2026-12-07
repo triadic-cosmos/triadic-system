@@ -46,7 +46,7 @@ class BasicNeuralNetwork(nn.Module):
             raise ValueError("new_hidden_size must be larger than current hidden size")
 
         # create new model
-        new_model = NeuralNetwork(
+        new_model = BasicNeuralNetwork(
             input_size=self.input_size,
             first_hidden_size=new_hidden_size,
             other_hidden_size=new_hidden_size,
