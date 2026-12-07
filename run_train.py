@@ -3,8 +3,9 @@ from engine.triadic_trainer import TriadicTrainer
 
 import time
 
-MODEL = "hyde"
+MODEL = "hyde-mistral"
 PREFIX = "base"
+OPTIMIZE = False
 TRAIN = True
 CAS_VECTOR_SIZE = 0
 
@@ -13,7 +14,9 @@ start = time.perf_counter()
 
 trainer: TriadicTrainer = TriadicTrainer()
 
-if TRAIN:
+if OPTIMIZE:
+    trainer.optimize(MODEL, PREFIX)
+elif TRAIN:
     trainer.train(MODEL, PREFIX, CAS_VECTOR_SIZE)
 else:
     trainer.evaluate(MODEL, PREFIX, True)

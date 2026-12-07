@@ -18,6 +18,7 @@ from .training import TrainingSampleSentence
 
 DATA_FOLDER: str = "../triadic-data/toy-system/toy-system-v13/"
 MODEL_FILENAME: str = "_model.bin"
+EMBEDDING_FILENAME: str = "_embedding.json"
 TOKENS_FILENAME: str = "_tokens.txt"
 OUTPUT_FILENAME: str = "_output.txt"
 
@@ -97,6 +98,9 @@ class AgentBuilder:
     def model_filename(self, environment: WriterEnvironment) -> str:
         return self.environment_path(environment) + environment.prefix + MODEL_FILENAME
 
+    def embedding_filename(self, environment: WriterEnvironment) -> str:
+        return self.environment_path(environment) + environment.prefix + EMBEDDING_FILENAME
+        
     def output_filename(self, params: WriterParams, environment: WriterEnvironment) -> str:
         return self.environment_path(environment) + environment.prefix + OUTPUT_FILENAME
 
@@ -108,6 +112,7 @@ class AgentBuilder:
         else:
             print(f"Creating new agent {name}.")
             agent = WriterAgent(environment, name)
+        agent.load_embeddings(self.embedding_filename(environment))
         return agent
         
     def build_curriculum(self, environment: WriterEnvironment, name: str) -> List[Curriculum]:
@@ -166,7 +171,19 @@ class AgentBuilder:
             agent.save(self.model_filename(environment))
             agent.show()
             agent.evaluate_curriculum(combined_curriculum, True)
+    
+    def optimize_agent(self, environment: WriterEnvironment, curriculum: List[Curriculum], max_epochs: int = 0):
+        print("Optimizing agent from curriculum...")
+
+        agent: WriterAgent = self.load_or_create_agent(environment)
         
+        training_builder: TrainingBatchBuilder = TrainingBatchBuilder(agent)
+        combined_curriculum: Curriculum = training_builder.build_curriculum(
+            curriculum, self.configuration.get_cas_vector_size())
+    
+        agent.optimize_embeddings(combined_curriculum)
+        agent.save_embeddings(self.embedding_filename(environment))
+
     def evaluate_agent(self, environment: WriterEnvironment, curriculum: List[Curriculum], verbose: bool = False):
         print("Evaluating agent from curriculum...")
 

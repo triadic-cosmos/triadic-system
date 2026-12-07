@@ -2,10 +2,12 @@
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 from uuid import UUID
+from pathlib import Path
 
 import numpy as np
 import math
 import random
+import json
 
 # All possible grammar tokens
 GRAMMAR_TOKENS = [
@@ -401,11 +403,43 @@ class LemmaEmbeddingDictionary:
     def clear(self):
         self.embeddings.clear()
 
-    def get_embedding(self, target: TargetToken) -> LearnedTokenEmbedding:
-        key = target.key
+    def get_embedding_for_key(self, key) -> LearnedTokenEmbedding:
         embedding = self.embeddings.get(key)
         if embedding:
             return embedding
         embedding = LearnedTokenEmbedding.create_from_id(key, self.dimension, self.amount)
         self.embeddings[key] = embedding
         return embedding
+
+    def get_embedding(self, target: TargetToken) -> LearnedTokenEmbedding:
+        return self.get_embedding_for_key(target.key)
+
+    def save(self, filename: str) -> None:
+        data = {
+            "dimension": self.dimension,
+            "amount": self.amount,
+            "embeddings": {
+                str(key): embedding.embedding.embeddings
+                for key, embedding in self.embeddings.items()
+            }
+        }
+
+        with open(filename, "w", encoding="utf-8") as f:
+            json.dump(data, f)
+
+    def load(self, filename: str) -> None:
+        if not Path(filename).exists():
+            return
+
+        with open(filename, "r", encoding="utf-8") as f:
+            data = json.load(f)
+
+        embeddings = data.get("embeddings", {})
+        print(f"Loaded existing embeddings = {len(embeddings)}")
+
+        for key_str, value in embeddings.items():
+            key = int(key_str)
+
+            self.embeddings[key] = LearnedTokenEmbedding(
+                TokenEmbedding(value)
+            )

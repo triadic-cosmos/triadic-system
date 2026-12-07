@@ -6,6 +6,7 @@ from collections import defaultdict
 import torch
 import torch.nn.functional as F
 
+import statistics
 import random
 import pickle
 import math
@@ -104,7 +105,51 @@ class WriterAgent:
                 print(epoch)
 
         self.training.mlp_epochs += random_epochs
-                        
+    
+    # ------------------------------------------------------------
+    # Optimize embeddings with curriculum
+    # ------------------------------------------------------------
+    
+    def optimize_embeddings(self, curriculum: Curriculum, alpha: float = 0.5):
+        target_embeddings_map = dict()
+        
+        for sentence in curriculum.sentences:
+            sample: TrainingSampleSentence = sentence.sample
+            target_embeddings = self.glp_network.get_target_embeddings(sample)
+            for index, tok in enumerate(sample.target_tokens):
+                embedding = target_embeddings[index]
+                if embedding:
+                    if not tok.key in target_embeddings_map: 
+                        target_embeddings_map[tok.key] = []
+                    target_embeddings_map.get(tok.key).append(embedding)
+        
+        print(f"target embeddings = {len(target_embeddings_map)}")
+        
+        for k, v in target_embeddings_map.items():
+            embedding = self.glp_network.lemma_embedding_dict.get_embedding_for_key(k)
+
+            current_embedding = embedding.embedding.embeddings[0]
+
+            if not v:
+                continue
+
+            dim = len(current_embedding)
+
+            # Median predictor embedding per dimension
+            median_embedding = [
+                statistics.median(pred[i] for pred in v)
+                for i in range(dim)
+            ]
+
+            # Blend old embedding with learned median embedding
+            optimized_embedding = [
+                current_embedding[i] * (1.0 - alpha)
+                + median_embedding[i] * alpha
+                for i in range(dim)
+            ]
+
+            embedding.embedding.embeddings[0] = optimized_embedding
+                                
     # ------------------------------------------------------------
     # Evaluation
     # ------------------------------------------------------------
@@ -125,11 +170,11 @@ class WriterAgent:
         reciprocal = []
         relative = []
         
-        for index, sentence in enumerate(curriculum.sentences):
+        for sentence in curriculum.sentences:
             sentences += 1
             evaluations: List[Evaluation] = self.glp_network.evaluate(sentence.sample)
             
-            for pos, evaluation in enumerate(evaluations):
+            for evaluation in evaluations:
                 samples += 1
                 total_logit += evaluation.logit
                 
@@ -261,6 +306,12 @@ class WriterAgent:
     # ------------------------------------------------------------
     # Persistence
     # ------------------------------------------------------------
+
+    def save_embeddings(self, path: str):
+        self.glp_network.lemma_embedding_dict.save(path)
+
+    def load_embeddings(self, path: str):
+        self.glp_network.lemma_embedding_dict.load(path)
 
     def save(self, path: str):
         # do not store determistic embeddings

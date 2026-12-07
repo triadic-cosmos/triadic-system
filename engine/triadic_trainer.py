@@ -43,6 +43,16 @@ class TriadicTrainer:
         print("Training agent...")
         builder.train_agent(environment, curriculum)
 
+    def optimize(self, name:str, prefix: str):
+        print("Reading curriculum...")       
+        configuration = Configuration(name)        
+        builder = AgentBuilder(configuration)
+        environment = builder.build_environment(configuration, prefix)
+        curriculum = builder.build_curriculum(environment, "book")
+
+        print("Optimizing agent...")
+        builder.optimize_agent(environment, curriculum)
+
     def evaluate(self, name: str, prefix: str, verbose: bool = False):
         print("Reading curriculum...")        
         configuration = Configuration(name)

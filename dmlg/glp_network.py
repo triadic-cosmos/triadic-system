@@ -282,6 +282,34 @@ class GlpNetwork:
         self.glp_network.opt.step()
 
     # ------------------------------------------------------------
+    # Get target embeddings for training samples
+    # ------------------------------------------------------------
+
+    def get_target_embeddings(self, sample: TrainingSampleSentence) -> List[List[float]]:
+        target_embeddings = []        
+        model_input = sample.model_input.copy()
+        model_input.window.start_sentence()
+        
+        for target in sample.target_tokens:
+            target_embedding = None
+            page: TokenPage = self.pages.get(model_input.window.last_token().text, self.page_list[0])
+
+            # Skip a fully deterministic choice
+            if len(page.output_tokens) > 1:	
+               # Infer to get target embedding
+               with torch.no_grad():
+                    encoded_input = self.encoder.encode_token(model_input)                    
+                    mlp_input = torch.tensor([encoded_input], dtype=torch.float32)
+                    mlp_pred = self.glp_network(mlp_input).squeeze(0)
+                    mlp_pred = normalize(mlp_pred)
+                    target_embedding = mlp_pred.tolist()
+            
+            model_input.window.add_target_token(target)
+            target_embeddings.append(target_embedding)
+        
+        return target_embeddings
+
+    # ------------------------------------------------------------
     # Evaluate model with a curriculum sentence
     # ------------------------------------------------------------
 
