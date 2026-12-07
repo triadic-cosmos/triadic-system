@@ -3,6 +3,10 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 from uuid import UUID
 from pathlib import Path
+from torch import Tensor
+
+import torch
+import torch.nn.functional as F
 
 import numpy as np
 import math
@@ -397,11 +401,13 @@ class LearnedTokenEmbedding:
 class LemmaEmbeddingDictionary:
     def __init__(self, dimension: int, amount: int):
         self.embeddings: Dict[int, LearnedTokenEmbedding] = {}
+        self.normalized: Dict[int, Tensor] = {}
         self.dimension = dimension
         self.amount = amount
 
     def clear(self):
         self.embeddings.clear()
+        self.normalized.clear()
 
     def get_embedding_for_key(self, key) -> LearnedTokenEmbedding:
         embedding = self.embeddings.get(key)
@@ -413,6 +419,21 @@ class LemmaEmbeddingDictionary:
 
     def get_embedding(self, target: TargetToken) -> LearnedTokenEmbedding:
         return self.get_embedding_for_key(target.key)
+
+    def get_normalized_for_key(self, key) -> Tensor:
+        if not hasattr(self, "normalized"):
+            self.normalized = {}
+        norm = self.normalized.get(key)
+        if norm is not None:
+            return norm
+        embedding = self.get_embedding_for_key(key).embedding.flatten()
+        norm = torch.tensor(embedding, dtype=torch.float32)
+        norm = F.normalize(norm, dim = 0)
+        self.normalized[key] = norm
+        return norm
+    
+    def get_normalized(self, target: TargetToken) -> Tensor:
+        return self.get_normalized_for_key(target.key)
 
     def save(self, filename: str) -> None:
         data = {

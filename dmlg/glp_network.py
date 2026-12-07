@@ -2,6 +2,7 @@
 from dataclasses import dataclass, field
 from typing import List
 from uuid import uuid4
+from torch import Tensor
 
 import random
 import torch
@@ -356,8 +357,8 @@ class GlpNetwork:
             
             # Check all possible output tokens for page
             for tok in filtered_candidates:
-                embedding = self.lemma_embedding_dict.get_embedding(tok).embedding.flatten()
-                mlp_logit = score(embedding, mlp_pred)
+                norm: Tensor = self.lemma_embedding_dict.get_normalized(tok)
+                mlp_logit = torch.dot(mlp_pred, norm)
                 
                 if tok == target:
                     # target candidate logits
@@ -409,17 +410,33 @@ class GlpNetwork:
             else:
                 prediction = self.glp_network(input_vec).squeeze(0)            
             prediction = normalize(prediction)
-        
-        # Create all eligible target token pairs
-        page_pairs: List[TokenLogit] = []
-        page: TokenPage = self.pages.get(model_input.window.last_token().text, self.page_list[0])
-        for tok in page.output_tokens:
-            if not tok.grammar.text in incompatible_grammar and \
-               not tok.lemma.lower_text in incompatible_lemma:
-                    embedding = self.lemma_embedding_dict.get_embedding(tok).embedding.flatten()
-                    logit = score(embedding, prediction)
-                    page_pairs.append(TokenLogit(token=tok, logit=logit))
 
+        # Find all eligible candidates
+        candidates = []
+        norms = []
+        page: TokenPage = self.pages.get(model_input.window.last_token().text, self.page_list[0])        
+        for tok in page.output_tokens:
+            if tok.grammar.text not in incompatible_grammar and \
+               tok.lemma.lower_text not in incompatible_lemma:
+                   candidates.append(tok)
+                   norms.append(self.lemma_embedding_dict.get_normalized(tok))
+
+        # Check amount of candidates
+        if len(candidates) == 0:
+            return None
+        if len(candidates) == 1:
+            return [TokenLogit(token=candidates[0], logit = 1.0)]
+                   
+        # Calculate logits for all candidates
+        norm_matrix = torch.stack(norms)
+        logits = norm_matrix @ prediction
+
+        # Create all eligible target token pairs
+        page_pairs = [
+            TokenLogit(token=tok, logit=float(logits[i]))
+            for i, tok in enumerate(candidates)
+        ]
+        
         # Sort pairs and return
         page_pairs.sort(key=lambda t: t.logit, reverse=True)
         return page_pairs
@@ -429,15 +446,6 @@ def normalize(prediction):
     prediction = torch.clamp(prediction, -10.0, 10.0)
     return F.normalize(prediction, dim = 0)
 
-# Scoring function
-def score(embedding, prediction) -> float:
-    embedding = torch.tensor(embedding, dtype=torch.float32)
-    embedding = F.normalize(embedding, dim = 0)
-    return torch.dot(prediction, embedding)
-
 # Determine rank
 def rank(logits, logit) -> int:
     return sum(l > logit for l in logits) + 1
-
-def emb_to_str(embedding: List[float]) -> str:
-    return ":".join([f"{emb:.5f}" for emb in embedding])
