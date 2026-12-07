@@ -155,14 +155,23 @@ def is_chapter_title(s: str) -> bool:
     return len(s) > 2 and any(c.isupper() for c in s) and not any(c.islower() for c in s)
 
 def preprocess_line(line: str) -> str:
-    line = re \
-        .sub("[\[\]‑\-—_\“\”‘…]", " ", line) \
-        .replace("!)", ",") \
-        .replace("),", ",") \
-        .replace("[;:()]", ",") \
-        .replace("’", "'") \
-        .replace("!!!", "!") \
-        .replace("...", ".") \
-        .replace("Dr.", "Dr") \
-        .replace("Mr.", "Mr")
+    # replace ...
+    line = re.sub(r'(?<=\w)\s*\.\.\.\s*(?=\w)', ' ', line)
+    line = re.sub(r'I\.\.\.', ' ', line)
+    line = re.sub(r'\.\.\.(?=[\'"])', ' ', line)
+    line = re.sub(r'\.\.\.', '.', line)
+    
+    # replace other characters    
+    line = re.sub("[\[\]‑\-—_\“\”‘…]", " ", line)
+    line = line.replace("!)", ",")
+    line = line.replace("),", ",")
+    line = line.replace("[;:()]", ",")
+    line = line.replace("’", "'")
+    line = line.replace("!!!", "!")
+    line = line.replace("Dr.", "Dr")
+    line = line.replace("Mr.", "Mr")
+    line = line.replace("Mrs.", "Mrs")
+    line = line.replace("Miss.", "Miss")
+    line = line.replace("St.", "Saint")
+
     return line

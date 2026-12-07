@@ -267,6 +267,11 @@ class GrammarEngine:
         self.afteradpadv = token.pos_ in ["ADP", "ADV"]
         self.noverb = token.pos_ in ["DET", "ADJ"]
 
+        # Ignore tokens with text containing periods
+        # This can come from abbreviations
+        if "." in token.text:
+            return ""
+
         if token.pos_ == "NOUN":
             lemma = token.lemma_
             if token.morph.get("Number") == ["Plur"]:
@@ -279,10 +284,6 @@ class GrammarEngine:
                 return f"<PRONA> {text}"
             else:
                 return f"<PRON> {text}"
-
-        # This can come from abbreviations
-        if token.text == ".":
-            return ""
 
         return f"<{token.pos_}> {token.text.lower()}"
 

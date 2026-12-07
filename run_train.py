@@ -5,8 +5,9 @@ import time
 
 MODEL = "hyde-mistral"
 PREFIX = "base"
-OPTIMIZE = False
 TRAIN = True
+OPTIMIZE = False
+EVALUATE = False
 CAS_VECTOR_SIZE = 0
 
 # Training a dataset model with epoch variants
@@ -17,7 +18,7 @@ trainer: TriadicTrainer = TriadicTrainer()
 if OPTIMIZE:
     trainer.optimize(MODEL, PREFIX)
 elif TRAIN:
-    trainer.train(MODEL, PREFIX, CAS_VECTOR_SIZE)
+    trainer.train(MODEL, PREFIX, EVALUATE, CAS_VECTOR_SIZE)
 else:
     trainer.evaluate(MODEL, PREFIX, True)
 

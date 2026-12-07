@@ -143,7 +143,7 @@ class AgentBuilder:
         environment = WriterEnvironment(configuration, self.grammar, self.semantic, prefix)
         return environment
     
-    def train_agent(self, environment: WriterEnvironment, curriculum: List[Curriculum], max_epochs: int = 0):
+    def train_agent(self, environment: WriterEnvironment, curriculum: List[Curriculum], evaluate: bool = False):
         print("Training agent from curriculum...")
         
         agent: WriterAgent = self.load_or_create_agent(environment)
@@ -170,7 +170,8 @@ class AgentBuilder:
             agent.train_mlp(combined_curriculum, mlp_epochs)        
             agent.save(self.model_filename(environment))
             agent.show()
-            agent.evaluate_curriculum(combined_curriculum, True)
+            if evaluate:
+                agent.evaluate_curriculum(combined_curriculum, True)
     
     def optimize_agent(self, environment: WriterEnvironment, curriculum: List[Curriculum], max_epochs: int = 0):
         print("Optimizing agent from curriculum...")

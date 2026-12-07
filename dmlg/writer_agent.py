@@ -26,15 +26,11 @@ GRAMMAR_CHECK = False
 class TrainingStats:
     def __init__(self):
         self.matrix_epochs: int = 0
-        self.matrix_count: int = 0
         self.mlp_epochs: int = 0
-        self.mlp_count: int = 0
 
     def show(self):
         print(f"matrix training epochs = {self.matrix_epochs}")
-        print(f"matrix training samples = {self.matrix_count}")
         print(f"MLP training epochs = {self.mlp_epochs}")
-        print(f"MLP training samples = {self.mlp_count}")
 
 @dataclass
 class ModelEvaluation:
@@ -90,7 +86,6 @@ class WriterAgent:
         for epoch in range(1, epochs + 1):
             for sentence in curriculum.sentences:
                 self.glp_network.learn_sentence_matrix(sentence.sample)
-                self.training.matrix_count += len(sentence.tokens)
             print(f"matrix epoch {epoch}")
 
         self.training.matrix_epochs += epochs
@@ -99,8 +94,7 @@ class WriterAgent:
         # Train sentences using random order
         for epoch in range(1, random_epochs + 1):
             sentence: CurriculumSentence = curriculum.get_random_sentence(self.rng)
-            self.glp_network.learn_sentence_mlp(sentence.sample)
-            self.training.mlp_count += len(sentence.tokens)                
+            self.glp_network.learn_sentence_mlp(sentence.sample)                
             if epoch % self.configuration.show_epochs_step == 0:
                 print(epoch)
 

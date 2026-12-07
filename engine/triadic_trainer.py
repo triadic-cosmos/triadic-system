@@ -31,7 +31,7 @@ class TriadicTrainer:
         agent.save(builder.model_filename(new_environment))
         agent.show()
 
-    def train(self, name: str, prefix: str, cas_vector_size: int = 0):
+    def train(self, name: str, prefix: str, evaluate: bool = False, cas_vector_size: int = 0):
         print("Reading curriculum...")
         configuration = Configuration(name)
         configuration.cas_vector_size = cas_vector_size
@@ -41,7 +41,7 @@ class TriadicTrainer:
         curriculum = builder.build_curriculum(environment, "book")
         
         print("Training agent...")
-        builder.train_agent(environment, curriculum)
+        builder.train_agent(environment, curriculum, evaluate)
 
     def optimize(self, name:str, prefix: str):
         print("Reading curriculum...")       
