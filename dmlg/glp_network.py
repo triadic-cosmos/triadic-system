@@ -431,7 +431,8 @@ class GlpNetwork:
 
         # Create all eligible target token pairs
         page_pairs = [
-            TokenLogit(token=tok, logit=float(logits[i]))
+            TokenLogit(token=tok, logit=float(logits[i]) + \
+                       (params.paragraph_boost if tok.grammar.is_paragraph() else 0))
             for i, tok in enumerate(candidates)
         ]
         
