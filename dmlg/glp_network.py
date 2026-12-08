@@ -59,7 +59,7 @@ class GlpNetwork:
         self.lemma_embedding_dict = self.create_lemma_embedding_dictionary()
 
         input_size = self.configuration.generator_token_input_size()
-        output_size = self.configuration.get_embedding_size()
+        output_size = self.configuration.token_embedding_dimension
 
         # MLP network
         self.glp_network = BasicNeuralNetwork(
@@ -144,9 +144,7 @@ class GlpNetwork:
         return target_tokens
 
     def create_lemma_embedding_dictionary(self) -> LemmaEmbeddingDictionary:
-        return LemmaEmbeddingDictionary(
-            self.configuration.token_embedding_dimension,
-            self.configuration.token_embedding_amount)
+        return LemmaEmbeddingDictionary(self.configuration.token_embedding_dimension)
     
     # ------------------------------------------------------------
     # Model merging
@@ -236,7 +234,7 @@ class GlpNetwork:
                 input_vec = torch.tensor([encoded_input], dtype=torch.float32)
 
                 # Output vectors
-                embedding = self.lemma_embedding_dict.get_embedding(target).embedding.flatten()
+                embedding = self.lemma_embedding_dict.get_embedding(target).embedding
                 output_vec = torch.tensor([embedding], dtype=torch.float32)
                                     
                 # Calculate delta
@@ -263,7 +261,7 @@ class GlpNetwork:
         for target in sample.target_tokens:
             input_vec = self.encoder.encode_token(model_input)
             page: TokenPage = self.pages.get(model_input.window.last_token().text, self.page_list[0])            
-            mlp_target = self.lemma_embedding_dict.get_embedding(target).embedding.flatten()
+            mlp_target = self.lemma_embedding_dict.get_embedding(target).embedding
             model_input.window.add_target_token(target)
                             
             # Add input and target

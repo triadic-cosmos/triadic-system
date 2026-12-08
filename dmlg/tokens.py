@@ -117,25 +117,6 @@ ALL_PUNCTIATION_TOKENS = {
 }
 
 # ============================================================
-# Token Embedding 
-# ============================================================
-
-@dataclass(frozen=True)
-class TokenEmbedding:
-    embeddings: List[List[float]]
-
-    def first(self) -> List[float]:
-        return self.embeddings[0]
-
-    def flatten(self) -> List[float]:
-        result = []
-
-        for embedding in self.embeddings:
-            result.extend(embedding)
-
-        return result
-
-# ============================================================
 # Token
 # ============================================================
 
@@ -164,32 +145,24 @@ class Token:
     def _compute_embedding(
         id_: int,
         dimension: int,
-        amount: int,
         normalize: bool = False
-    ) -> TokenEmbedding:
+    ) -> List[float]:
         rng = random.Random((id_ * id_) * 321)
 
-        embeddings = []
+        embedding = [
+            rng.uniform(-1.0, 1.0)
+            for _ in range(dimension)
+        ]
 
-        for _ in range(amount):
-            embedding = [
-                rng.uniform(-1.0, 1.0)
-                for _ in range(dimension)
-            ]
-
-            if normalize:
-                norm = math.sqrt(sum(x * x for x in embedding))
-                if norm > 0:
-                    embedding = [
-                        x / norm
-                        for x in embedding
-                    ]
+        if normalize:
+            norm = math.sqrt(sum(x * x for x in embedding))
+            if norm > 0:
+                embedding = [
+                    x / norm
+                    for x in embedding
+                ]
             
-            embeddings.append(embedding)
-
-        return TokenEmbedding(
-            embeddings=embeddings
-        )
+        return embedding
 
     # ------------------------------------------------------------
     # Token type checks
@@ -375,58 +348,55 @@ class TokenPages:
                 self.output_cache[token] = page
                 return page
         return None
-    
+
 # ============================================================
-# LearnedTokenEmbedding
+# Token Embedding 
 # ============================================================
 
-@dataclass
-class LearnedTokenEmbedding:
-    embedding: TokenEmbedding
-        
-    @staticmethod
-    def create(token: Token, dimension: int, amount: int) -> "LearnedTokenEmbedding":
-        embedding = Token._compute_embedding(token._id, dimension, amount)
-        return LearnedTokenEmbedding(embedding)
+@dataclass(frozen=True)
+class TokenEmbedding:
+    embedding: List[float]
 
     @staticmethod
-    def create_from_id(token_id: int, dimension: int, amount: int) -> "LearnedTokenEmbedding":
-        embedding = Token._compute_embedding(token_id, dimension, amount)
-        return LearnedTokenEmbedding(embedding)
+    def create_from_id(token_id: int, dimension: int) -> "TokenEmbedding":
+        embedding = Token._compute_embedding(token_id, dimension)
+        return TokenEmbedding(embedding)
 
 # ============================================================
 # LemmaEmbeddingDictionary
 # ============================================================
 
 class LemmaEmbeddingDictionary:
-    def __init__(self, dimension: int, amount: int):
-        self.embeddings: Dict[int, LearnedTokenEmbedding] = {}
+    def __init__(self, dimension: int):
+        self.embeddings: Dict[int, TokenEmbedding] = {}
         self.normalized: Dict[int, Tensor] = {}
         self.dimension = dimension
-        self.amount = amount
 
     def clear(self):
         self.embeddings.clear()
         self.normalized.clear()
 
-    def get_embedding_for_key(self, key) -> LearnedTokenEmbedding:
+    def get_embedding_for_key(self, key) -> TokenEmbedding:
         embedding = self.embeddings.get(key)
         if embedding:
             return embedding
-        embedding = LearnedTokenEmbedding.create_from_id(key, self.dimension, self.amount)
+        embedding = TokenEmbedding.create_from_id(key, self.dimension)
         self.embeddings[key] = embedding
         return embedding
 
-    def get_embedding(self, target: TargetToken) -> LearnedTokenEmbedding:
+    def get_embedding(self, target: TargetToken) -> TokenEmbedding:
         return self.get_embedding_for_key(target.key)
 
+    def get_context_embedding(self, target: TargetToken, context_dimension: int) -> List[float]:
+        return self.get_embedding(target).embedding[:context_dimension]
+                                     
     def get_normalized_for_key(self, key) -> Tensor:
         if not hasattr(self, "normalized"):
             self.normalized = {}
         norm = self.normalized.get(key)
         if norm is not None:
             return norm
-        embedding = self.get_embedding_for_key(key).embedding.flatten()
+        embedding = self.get_embedding_for_key(key).embedding
         norm = torch.tensor(embedding, dtype=torch.float32)
         norm = F.normalize(norm, dim = 0)
         self.normalized[key] = norm
@@ -438,9 +408,8 @@ class LemmaEmbeddingDictionary:
     def save(self, filename: str) -> None:
         data = {
             "dimension": self.dimension,
-            "amount": self.amount,
             "embeddings": {
-                str(key): embedding.embedding.embeddings
+                str(key): embedding.embedding
                 for key, embedding in self.embeddings.items()
             }
         }
@@ -461,6 +430,4 @@ class LemmaEmbeddingDictionary:
         for key_str, value in embeddings.items():
             key = int(key_str)
 
-            self.embeddings[key] = LearnedTokenEmbedding(
-                TokenEmbedding(value)
-            )
+            self.embeddings[key] = TokenEmbedding(value)

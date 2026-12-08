@@ -181,7 +181,8 @@ class AgentBuilder:
         training_builder: TrainingBatchBuilder = TrainingBatchBuilder(agent)
         combined_curriculum: Curriculum = training_builder.build_curriculum(
             curriculum, self.configuration.get_cas_vector_size())
-    
+
+        agent.save_embeddings(self.embedding_filename(environment))
         agent.optimize_embeddings(combined_curriculum)
         agent.save_embeddings(self.embedding_filename(environment))
 

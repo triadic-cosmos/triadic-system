@@ -15,19 +15,22 @@ class TokenHistory:
     divider: float
     lemma_amount: int
     grammar_amount: int
+    context_dimension: int
 
     def clear_position(self):
         self.position = 0
 
     def clear(self):
-        empty_lemma = self.lemma_embedding_dict.get_embedding(TargetToken.EOL).embedding.first()
+        empty_lemma = self.lemma_embedding_dict.get_context_embedding(
+            TargetToken.EOL, self.context_dimension)
         empty_grammar = GRAMMAR_EMBEDDING["<EOL>"]
         self.lemma_tokens = empty_lemma * self.lemma_amount
         self.grammar_tokens = [empty_grammar] * self.grammar_amount
         self.clear_position()
             
     def add(self, token: TargetToken):
-        emb_lemma = self.lemma_embedding_dict.get_embedding(token).embedding.first()        
+        emb_lemma = self.lemma_embedding_dict.get_context_embedding(
+            token, self.context_dimension)
         emb_grammar = GRAMMAR_EMBEDDING[token.grammar.text]
         self.lemma_tokens = emb_lemma + self.lemma_tokens[:-len(emb_lemma)]
         self.grammar_tokens.pop(-1)
@@ -40,7 +43,8 @@ class TokenHistory:
     
     def copy(self) -> "TokenHistory":
         copy = TokenHistory(self.lemma_embedding_dict, self.divider,
-                            self.lemma_amount, self.grammar_amount)
+                            self.lemma_amount, self.grammar_amount,
+                            self.context_dimension)
         copy.lemma_tokens = self.lemma_tokens.copy()
         copy.grammar_tokens = self.grammar_tokens.copy()
         copy.position = self.position
@@ -64,7 +68,8 @@ class ContextWindow:
             self.lemma_embedding_dict,
             self.configuration.position_divider,
             self.configuration.lemma_history,
-            self.configuration.grammar_history)
+            self.configuration.grammar_history,
+            self.configuration.context_embedding_dimension)
         self._backup_token_history.clear()
 
         self.clear_current_sentence()

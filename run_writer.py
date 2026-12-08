@@ -4,11 +4,11 @@ from dmlg import WriterParams
 
 import time
 
-MODEL = "hyde"
+MODEL = "hyde-mistral"
 PREFIX = "base"
 MAX_LINES = 3000
 MAX_CHAPTERS = 50
-LEMMA_BLACKLIST = {"mr", "dr"}
+LEMMA_BLACKLIST = {"mr", "mrs", "dr"}
 PROMPT = []
 CAS_VECTOR = [1] * 0
 MATRIX = False

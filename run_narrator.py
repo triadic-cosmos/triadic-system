@@ -13,18 +13,18 @@ from engine.triadic_llm import TriadicLLM
 from dmlg import WriterParams, DATA_FOLDER
 
 # Parameters
-MODELS = ["hyde"]
+MODELS = ["hyde-mistral"]
 MODEL_PREFIXES = ["base"]
-PREFIXES = ["run1"]
+PREFIXES = ["run11"]
 CAS_VECTORS = [None]
 MAX_CHAPTERS = 1000
 MAX_RETRIES = 10
-PARAGRAPH = True
+PARAGRAPH = False
 DRAFT = False
-PROMPT = False
+PROMPT = True
 TRANSFORM = False
 ITERATIVE = True
-LEMMA_BLACKLIST = {"dr", "mr"}
+LEMMA_BLACKLIST = {"mr", "mrs", "dr"}
 SUFFIX = "_transform_book" if TRANSFORM else "_iter_book" if PROMPT or ITERATIVE else "_book"
 
 WORLD_PROMPT = (

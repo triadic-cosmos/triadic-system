@@ -122,7 +122,7 @@ class WriterAgent:
         for k, v in target_embeddings_map.items():
             embedding = self.glp_network.lemma_embedding_dict.get_embedding_for_key(k)
 
-            current_embedding = embedding.embedding.embeddings[0]
+            current_embedding = embedding.embedding
 
             if not v:
                 continue
@@ -142,7 +142,9 @@ class WriterAgent:
                 for i in range(dim)
             ]
 
-            embedding.embedding.embeddings[0] = optimized_embedding
+            # Replace embedding with optimized embedding
+            embedding.embedding.clear()
+            embedding.embedding.extend(optimized_embedding)
                                 
     # ------------------------------------------------------------
     # Evaluation
@@ -214,7 +216,7 @@ class WriterAgent:
             print(f"\n=== Evaluation ===")
             self.training.show()
             print(f"input size = {self.configuration.generator_token_input_size()}")
-            print(f"output size = {self.configuration.get_embedding_size()}")
+            print(f"output size = {self.configuration.token_embedding_dimension}")
             print("--- Curriculum ---")
             print(f"sentences = {sentences}")
             print(f"samples = {samples}")        
