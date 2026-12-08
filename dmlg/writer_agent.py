@@ -379,7 +379,7 @@ class WriterAgent:
         if len(probs) == 1:
             return candidates[0]        
         candidates = candidates[:len(probs)]
-            
+
         # select a candidate using probabilities
         selected = self.rng.choices(candidates, weights=probs, k=1)[0]
 
@@ -441,9 +441,9 @@ class WriterAgent:
                     print(f">{grammar_fixed}")
     
     def update_context(self, ctx: ContextWindow, sentence: WriterSentence):
-        ctx.start_sentence()        
         ctx.update_sentence_memory(sentence.target_tokens)
-
+        ctx.start_sentence()        
+        
     def write_paragraph(self, chapter_lines: int, ctx: ContextWindow, params: WriterParams) -> WriterStory:
         chapter_divider = self.configuration.chapter_divider
         paragraph_lines = 0
