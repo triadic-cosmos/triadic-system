@@ -454,7 +454,10 @@ class GrammarEngine:
         text = text.replace(" .", ".").replace(" !", "!").replace(" ?", "?").replace(" ,", ",")
         if text:
             if text[0] == '$' or text[0] == '#':
-                text = text[:2] + text[2].upper() + text[3:]
+                if len(text) >= 4:
+                    text = text[:2] + text[2].upper() + text[3:]
+                else:
+                    text = ""
             else:
                 text = text[0].upper() + text[1:]            
         fixed = self.fix_natural(text)
