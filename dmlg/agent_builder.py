@@ -21,6 +21,7 @@ MODEL_FILENAME: str = "_model.bin"
 EMBEDDING_FILENAME: str = "_embedding.json"
 TOKENS_FILENAME: str = "_tokens.txt"
 OUTPUT_FILENAME: str = "_output.txt"
+BACKUP_EXTENSION: str = ".bak"
 
 @dataclass
 class TrainingBatchBuilder:
@@ -177,12 +178,12 @@ class AgentBuilder:
         print("Optimizing agent from curriculum...")
 
         agent: WriterAgent = self.load_or_create_agent(environment)
-        
+        agent.save_embeddings(self.embedding_filename(environment) + BACKUP_EXTENSION)
+
         training_builder: TrainingBatchBuilder = TrainingBatchBuilder(agent)
         combined_curriculum: Curriculum = training_builder.build_curriculum(
             curriculum, self.configuration.get_cas_vector_size())
 
-        agent.save_embeddings(self.embedding_filename(environment))
         agent.optimize_embeddings(combined_curriculum)
         agent.save_embeddings(self.embedding_filename(environment))
 

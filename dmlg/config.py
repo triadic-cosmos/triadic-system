@@ -9,10 +9,10 @@ class Configuration:
     # ------------------------------------------------------------
     # GLP model parameters
     # ------------------------------------------------------------
-    first_hidden_size: int = 128
-    other_hidden_size: int = 128
-    token_embedding_dimension: int = 12
-    context_embedding_dimension: int = 12    
+    first_hidden_size: int = 256
+    other_hidden_size: int = 256
+    token_embedding_dimension: int = 24
+    context_embedding_dimension: int = 8
     total_pages: int = 1000000
     max_page_input_size: int = 1
     
@@ -22,8 +22,8 @@ class Configuration:
     position_divider = 30
     chapter_divider = 100
     paragraph_divider = 30
-    lemma_history: int = 64
-    grammar_history: int = 64
+    lemma_history: int = 128
+    grammar_history: int = 128
 
     # ------------------------------------------------------------
     # Curriculum parameters
@@ -36,7 +36,7 @@ class Configuration:
     # Training parameters
     # ------------------------------------------------------------
     matrix_epochs = 1
-    mlp_epochs_multiplier = 50
+    mlp_epochs_multiplier = 5
     show_epochs_step: int = 1000
     matrix_decay: float = 0.99999
     matrix_learning_rate: float = 0.001
