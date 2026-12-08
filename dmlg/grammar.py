@@ -10,7 +10,7 @@ import language_tool_python
 from .tokens import Token, END_PUNCTIATION_TOKENS
 from .config import Configuration
 
-SPECIAL_VERBS = ("will", "can", "shall", "may", "would", "could", "should")
+SPECIAL_VERBS = ("will", "can", "shall", "may", "would", "could", "should", "be")
     
 def count_tokens(tokens: List[Token], text: str) -> int:
     return sum(1 for token in tokens if token.text == text)
@@ -42,7 +42,7 @@ class GrammarEngine:
 
     def get_plural(self, lemma: str):
         # fix for spacy making verb plural noun
-        if lemma == "be":
+        if lemma in SPECIAL_VERBS:
             return lemma
         return self.inflect.plural(lemma)
 
