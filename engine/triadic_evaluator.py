@@ -11,10 +11,10 @@ MAX_CHAPTERS = 1000
 MIN_SENTENCES = 10
 
 EVALUATION_PROMPT = (
-"Give a score between 1 and 100 for the following book chapter. "
-"It is a fiction book written on a moderate level. "
-"A typical chapter scores around 50 and exceptional chapters can score above 80. "
+"Give a score between 1 and 100 for the following fiction book chapter. "
+"A typical chapter scores around 50 and only truly exceptional chapters can get 100. "
 "A score below 50 is perfectly acceptable. "
+"Chapters that look clearly machine generated score lower than 50. "
 "Important are: readability, content, originality, coherence, structure. " 
 "Do not explain the score. Write out the result formatted as: Score: <number>. "
 "The chapter text is: $STORY"
