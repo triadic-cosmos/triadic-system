@@ -117,6 +117,7 @@ class TriadicNarratorParams:
     min_paragraphs: int = 5
     min_paragraph_sentences: int = 5
     max_paragraph_sentences: int = 30
+    max_chapter_lines: int = 100
     min_score: int = 85
     min_draft_score: int = 50
     min_transition_score: int = 85
@@ -417,8 +418,9 @@ class TriadicParagraphNarrator:
                 previous_paragraph = moderated
                 ctx = copy_ctx
                 
-                # Check if chapter has ended
-                if story.chapter and len(chapter_paragraphs) >= self.params.min_paragraphs:
+                # Check if current chapter has ended
+                if (story.chapter or chapter_lines >= self.params.max_chapter_lines) and \
+                   len(chapter_paragraphs) >= self.params.min_paragraphs:
                     # Generate title using first paragraph only
                     for _ in range(self.params.max_retries):                            
                         title = self.llm.generate_title(chapter_paragraphs[0], self.params.max_tokens)
