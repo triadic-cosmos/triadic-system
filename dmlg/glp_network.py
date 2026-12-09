@@ -112,11 +112,12 @@ class GlpNetwork:
             page.add_output_token(tt)
 
     def convert_to_target_tokens(self, tokens: List[Token]) -> List[TargetToken]:
-        previous_token = Token.EOL
+        previous_tokens: List[Token] = [Token.EOL, Token.EOL]
         grammar_token = None
         target_tokens = []
         
         for token in tokens:
+            key = f"{previous_tokens[-2].text}:{previous_tokens[-1].text}"
             if token.is_terminal():
                 if grammar_token:
                     print(f"Grammar token without lemma {grammar_token}!")
@@ -126,8 +127,8 @@ class GlpNetwork:
                     continue
                 target_token = TargetToken(token, token)                 
                 target_tokens.append(target_token)
-                self.add_to_page(target_token, previous_token.text)
-                previous_token = token
+                self.add_to_page(target_token, key)
+                previous_tokens.append(token)
             elif token.is_grammar():
                 if grammar_token:
                     print(f"Grammar token without lemma {grammar_token}!")
@@ -137,8 +138,8 @@ class GlpNetwork:
             else:
                 target_token: TargetToken = TargetToken(grammar_token, token)
                 target_tokens.append(target_token)
-                self.add_to_page(target_token, previous_token.text)
-                previous_token = token
+                self.add_to_page(target_token, key)
+                previous_tokens.append(token)
                 grammar_token = None
 
         return target_tokens
@@ -260,7 +261,7 @@ class GlpNetwork:
         # Build inputs and outputs from target tokens
         for target in sample.target_tokens:
             input_vec = self.encoder.encode_token(model_input)
-            page: TokenPage = self.pages.get(model_input.window.last_token().text, self.page_list[0])            
+            page: TokenPage = self.pages.get(model_input.window.previous_key(), self.page_list[0])            
             mlp_target = self.lemma_embedding_dict.get_embedding(target).embedding
             model_input.window.add_target_token(target)
                             
@@ -291,7 +292,7 @@ class GlpNetwork:
         
         for target in sample.target_tokens:
             target_embedding = None
-            page: TokenPage = self.pages.get(model_input.window.last_token().text, self.page_list[0])
+            page: TokenPage = self.pages.get(model_input.window.previous_key(), self.page_list[0])
 
             # Skip a fully deterministic choice
             if len(page.output_tokens) > 1:	
@@ -319,7 +320,7 @@ class GlpNetwork:
 
         for target in sample.target_tokens:
             # Encode input and advance context
-            page: TokenPage = self.pages.get(model_input.window.last_token().text, self.page_list[0])
+            page: TokenPage = self.pages.get(model_input.window.previous_key(), self.page_list[0])
             encoded_input = self.encoder.encode_token(model_input)
             incompatible_grammar = RULE_BASED.determine_incompatible_grammar(model_input, 1)
             incompatible_lemma = RULE_BASED.determine_incompatible_lemma(model_input)                        
@@ -412,7 +413,7 @@ class GlpNetwork:
         # Find all eligible candidates
         candidates = []
         norms = []
-        page: TokenPage = self.pages.get(model_input.window.last_token().text, self.page_list[0])        
+        page: TokenPage = self.pages.get(model_input.window.previous_key(), self.page_list[0])        
         for tok in page.output_tokens:
             if tok.grammar.text not in incompatible_grammar and \
                tok.lemma.lower_text not in incompatible_lemma:

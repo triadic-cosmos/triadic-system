@@ -82,6 +82,16 @@ class ContextWindow:
     def start_sentence(self):
         self.clear_current_sentence()
 
+    def previous_key(self) -> str:
+        l = len(self.current_tokens)
+        if l >= 2:
+            return f"{self.current_tokens[-2].lemma.text}:{self.current_tokens[-1].lemma.text}"
+        elif l == 1:
+            return f"<EOL>:{self.current_tokens[-1].lemma.text}"            
+        else:
+            return "<EOL>:<EOL>"
+        
+
     def last_token(self) -> Token:
         if self._current_tokens:
             return self._current_tokens[-1].lemma
