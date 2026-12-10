@@ -92,8 +92,7 @@ class GlpNetwork:
         page.add_output_token(tt)
 
     def convert_to_target_tokens(self, tokens: List[Token]) -> List[TargetToken]:
-        previous_token1: Token = Token.EOL
-        previous_token2: Token = Token.EOL
+        previous_tokens: List[str] = [Token.EOL.text] * self.configuration.previous_tokens
         grammar_token = None
         target_tokens = []
         
@@ -106,11 +105,10 @@ class GlpNetwork:
                 if token.is_eol():
                     continue
                 target_token = TargetToken(token, token)                 
-                target_tokens.append(target_token)
-                key = previous_token1.text + ":" + previous_token2.text 
-                self.add_to_page(target_token, key)
-                previous_token1 = previous_token2
-                previous_token2 = token
+                target_tokens.append(target_token)                
+                self.add_to_page(target_token, ":".join(previous_tokens))
+                previous_tokens.pop(0)
+                previous_tokens.append(token.text)
             elif token.is_grammar():
                 if grammar_token:
                     print(f"Grammar token without lemma {grammar_token}!")
@@ -120,10 +118,9 @@ class GlpNetwork:
             else:
                 target_token: TargetToken = TargetToken(grammar_token, token)
                 target_tokens.append(target_token)
-                key = previous_token1.text + ":" + previous_token2.text                
-                self.add_to_page(target_token, key)
-                previous_token1 = previous_token2
-                previous_token2 = token                
+                self.add_to_page(target_token, ":".join(previous_tokens))
+                previous_tokens.pop(0)
+                previous_tokens.append(token.text)
                 grammar_token = None
 
         return target_tokens

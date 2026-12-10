@@ -62,6 +62,7 @@ class ContextWindow:
     def __post_init__(self):
         self._cas_vector = []
         self._current_tokens = []
+        self._key_tokens = []
         self._sentence_memory = []
         
         self._backup_token_history = TokenHistory(
@@ -76,6 +77,7 @@ class ContextWindow:
 
     def clear_current_sentence(self):
         self._current_tokens = []
+        self._key_tokens = [Token.EOL.text] * self.configuration.previous_tokens
         self._token_history = self._backup_token_history.copy()
         self._token_history.clear_position()
         
@@ -83,14 +85,7 @@ class ContextWindow:
         self.clear_current_sentence()
 
     def previous_key(self) -> str:
-        l = len(self.current_tokens)
-        if l >= 2:
-            return f"{self.current_tokens[-2].lemma.text}:{self.current_tokens[-1].lemma.text}"
-        elif l == 1:
-            return f"<EOL>:{self.current_tokens[-1].lemma.text}"            
-        else:
-            return "<EOL>:<EOL>"
-        
+        return ":".join(self._key_tokens)
 
     def last_token(self) -> Token:
         if self._current_tokens:
@@ -116,7 +111,9 @@ class ContextWindow:
     def add_target_token(self, token: TargetToken):
         self._current_tokens.append(token)
         self._token_history.add(token)
-           
+        self._key_tokens.pop(0)
+        self._key_tokens.append(token.lemma.text)
+
     def update_sentence_memory(self, sentence: List[TargetToken]):
         # create new backup at start of sentence
         self._backup_token_history = self._token_history.copy()        
@@ -126,7 +123,8 @@ class ContextWindow:
     def copy(self) -> "ContextWindow":
         ctx: ContextWindow = ContextWindow(self.configuration, self.lemma_embedding_dict)
 
-        ctx._current_tokens = self._current_tokens.copy()        
+        ctx._current_tokens = self._current_tokens.copy()
+        ctx._key_tokens = self._key_tokens.copy()
         ctx._token_history = self._token_history.copy()
         ctx._backup_token_history = self._backup_token_history.copy()
         ctx._sentence_memory = self._sentence_memory.copy()        

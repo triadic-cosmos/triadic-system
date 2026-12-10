@@ -428,7 +428,8 @@ class WriterAgent:
             fixed = fixed.replace(" n't", " not")
             fixed = fixed.replace(" '", "'")
             fixed = fixed.replace(" a a", " an a")
-            fixed = fixed.replace(" woulds", " would")            
+            fixed = fixed.replace(" to are"," to be")
+            fixed = fixed.replace(" woulds", " would")
             fixed = fixed.replace("I going", "I'm going")
             fixed = fixed.replace(" america", " America")
             sentence.fixed = fixed
@@ -582,6 +583,8 @@ class WriterAgent:
             line_nr += 1
             if sentence.tokens[0].text == Token.SOC.text or \
                chapter_lines >= params.max_lines_chapter:
+                # remove all sentences of chapter
+                sentences.clear()
                 chapter_lines = 0
                 paragraph_lines = 0
                 chapters += 1

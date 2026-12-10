@@ -15,16 +15,16 @@ from dmlg import WriterParams, DATA_FOLDER
 # Parameters
 MODELS = ["hyde-mistral"]
 MODEL_PREFIXES = ["base"]
-PREFIXES = ["run11"]
+PREFIXES = ["run13"]
 CAS_VECTORS = [None]
 MAX_CHAPTERS = 1000
 MAX_RETRIES = 10
-PARAGRAPH = False
+PARAGRAPH = True
 DRAFT = False
 PROMPT = True
 TRANSFORM = False
 ITERATIVE = True
-LEMMA_BLACKLIST = {"mr", "mrs", "dr"}
+LEMMA_BLACKLIST = {}
 SUFFIX = "_transform_book" if TRANSFORM else "_iter_book" if PROMPT or ITERATIVE else "_book"
 
 WORLD_PROMPT = (
