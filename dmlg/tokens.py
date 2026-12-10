@@ -1,7 +1,6 @@
 # tokens.py
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional
-from uuid import UUID
+from typing import Dict, List, Set, Optional
 from pathlib import Path
 from torch import Tensor
 
@@ -278,42 +277,20 @@ class TokenLogit:
 
 @dataclass
 class TokenPage:
-    uuid: UUID
-    input_tokens: set
-    output_tokens: List[TargetToken]
-    position_dict: dict[int, int] = field(init=False)
-
-    def __post_init__(self):
-        # Set for fast membership checks
-        self.position_dict = {}
-        for position, token in enumerate(self.output_tokens):
-            self.position_dict[token.key] = position
-
-    def input_size(self) -> int:
-        return len(self.input_tokens)
+    previous_tokens: str
+    output_tokens: List[TargetToken] = field(default_factory=list)
+    output_tokens_set: Set[int] = field(default_factory=set)
 
     def output_size(self) -> int:
         return len(self.output_tokens)
 
-    def add_input_token(self, token: str):
-        self.input_tokens.add(token)
-
-    def has_input_token(self, token: str) -> bool:
-        return token in self.input_tokens
-
     def add_output_token(self, token: TargetToken):
-        if token.key not in self.position_dict:
-            self.position_dict[token.key] = len(self.output_tokens)
+        if token.key not in self.output_tokens_set:            
             self.output_tokens.append(token)
-
-    def has_output_token(self, token: TargetToken) -> bool:
-        return token.key in self.position_dict
-
-    def get_token_position(self, token: TargetToken) -> int:
-        return self.position_dict.get(token.key, -1)
+            self.output_tokens_set.add(token.key)
 
     def get_size_text(self) -> str:
-        return f"{len(self.input_tokens)} -> {len(self.output_tokens)}"
+        return f"{len(self.output_tokens)}"
 
 # ============================================================
 # TokenPages

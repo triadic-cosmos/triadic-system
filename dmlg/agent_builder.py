@@ -49,6 +49,7 @@ class TrainingBatchBuilder:
         total_samples: int = 0
 
         for pos, curriculum in enumerate(curriculum_list):
+            print(f"Building curriculum {pos + 1} with {len(curriculum.sentences)} sentences")
             chapter_line: int = 0
             paragraph_line: int = 0
             chapter_divider: int = self.agent.configuration.chapter_divider

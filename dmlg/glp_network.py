@@ -86,38 +86,18 @@ class GlpNetwork:
     def add_to_page(self, tt: TargetToken, prev_lemma: str):
         page = self.pages.get(prev_lemma)
         if page is None:
-            # find a page that has the same target token
-            max_input_size = self.configuration.max_page_input_size
-            for p in self.page_list:
-                if p.has_output_token(tt) and p.input_size() < max_input_size:
-                    page = p
-                    break
-
-            if page:
-                page.add_input_token(prev_lemma)
-
-            # create a new page if possible
-            elif len(self.page_list) < self.configuration.total_pages:
-                page = TokenPage(uuid4(), {prev_lemma}, [tt])
-                self.page_list.append(page)
-
-            # use the page with the lowest amount of inputs
-            else:
-                page = min(self.page_list, key=lambda p: p.input_size())
-                page.add_input_token(prev_lemma)
-
+            page = TokenPage(prev_lemma)
             self.pages[prev_lemma] = page
-
-        if not page.has_output_token(tt):
-            page.add_output_token(tt)
+            self.page_list.append(page)
+        page.add_output_token(tt)
 
     def convert_to_target_tokens(self, tokens: List[Token]) -> List[TargetToken]:
-        previous_tokens: List[Token] = [Token.EOL, Token.EOL]
+        previous_token1: Token = Token.EOL
+        previous_token2: Token = Token.EOL
         grammar_token = None
         target_tokens = []
         
         for token in tokens:
-            key = f"{previous_tokens[-2].text}:{previous_tokens[-1].text}"
             if token.is_terminal():
                 if grammar_token:
                     print(f"Grammar token without lemma {grammar_token}!")
@@ -127,8 +107,10 @@ class GlpNetwork:
                     continue
                 target_token = TargetToken(token, token)                 
                 target_tokens.append(target_token)
+                key = previous_token1.text + ":" + previous_token2.text 
                 self.add_to_page(target_token, key)
-                previous_tokens.append(token)
+                previous_token1 = previous_token2
+                previous_token2 = token
             elif token.is_grammar():
                 if grammar_token:
                     print(f"Grammar token without lemma {grammar_token}!")
@@ -138,8 +120,10 @@ class GlpNetwork:
             else:
                 target_token: TargetToken = TargetToken(grammar_token, token)
                 target_tokens.append(target_token)
+                key = previous_token1.text + ":" + previous_token2.text                
                 self.add_to_page(target_token, key)
-                previous_tokens.append(token)
+                previous_token1 = previous_token2
+                previous_token2 = token                
                 grammar_token = None
 
         return target_tokens

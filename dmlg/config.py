@@ -13,8 +13,6 @@ class Configuration:
     other_hidden_size: int = 384
     token_embedding_dimension: int = 48
     context_embedding_dimension: int = 12
-    total_pages: int = 1000000
-    max_page_input_size: int = 1
     
     # ------------------------------------------------------------
     # Context parameters
