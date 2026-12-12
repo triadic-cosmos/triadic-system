@@ -9,6 +9,7 @@ from .rulebased import BAD_START, BAD_END
 from .writer_story import WriterParams
 
 VERBOSE = False
+OVERLAP_CHARACTERS = 20
 
 @dataclass
 class SemanticEngine:
@@ -23,6 +24,12 @@ class SemanticEngine:
             print(message)
 
     def validate(self, params: WriterParams, previous: List[str], sentence: str) -> bool:
+        # strip control characters
+        if sentence.startswith("$"):
+           sentence = sentence[2:]
+        if sentence.startswith("#"):
+            sentence = sentence[2:]
+        
         # check if sentence ends with punctuation
         if not (sentence.endswith(".") or sentence.endswith("!") or sentence.endswith("?")):
             self._log("PUNCTUATION")
@@ -62,6 +69,10 @@ class SemanticEngine:
             if prev == sentence:
                 self._log("PREVIOUS")
                 return False
+        
+        # check if first part of sentence overlaps with the previous sentence
+        if previous and previous[-1][:OVERLAP_CHARACTERS] == sentence[:OVERLAP_CHARACTERS]:
+            return False
 
         # word repeat (at least 2x)
         for i in range(len(words) - 1):

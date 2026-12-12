@@ -20,8 +20,6 @@ from .glp_network import GlpNetwork, Evaluation
 from .training import TrainingSampleSentence
 from .curriculum import Curriculum, CurriculumSentence
 
-GRAMMAR_CHECK = False
-
 @dataclass
 class TrainingStats:
     def __init__(self):
@@ -434,7 +432,8 @@ class WriterAgent:
             
         return None
 
-    def fix_story(self, story: WriterStory):
+    def fix_story(self, story: WriterStory, params: WriterParams):
+        grammar_fixed_count = 0 
         for sentence in story.sentences:
             # Applies some basic fixing rules to solve common issues
             fixed = sentence.natural            
@@ -445,15 +444,15 @@ class WriterAgent:
             fixed = fixed.replace(" woulds", " would")
             fixed = fixed.replace("I going", "I'm going")
             fixed = fixed.replace(" america", " America")
-            sentence.fixed = fixed
-            # Check with grammar checker if there are any other potential issues
-            # Grammar fixing can be canon breaking and replace words incorrectly
-            if GRAMMAR_CHECK:        
+            if params.fix_grammar:
                 grammar_fixed = self.environment.grammar.fix_grammar(fixed)
-                if grammar_fixed != fixed:
-                    print(f"<{fixed}")                
-                    print(f">{grammar_fixed}")
-    
+                if fixed != grammar_fixed:
+                    fixed = grammar_fixed
+                    grammar_fixed_count += 1
+            sentence.fixed = fixed
+        if grammar_fixed_count > 0:
+            print(f"grammar fixed = {grammar_fixed_count}")
+                
     def update_context(self, ctx: ContextWindow, sentence: WriterSentence):
         ctx.update_sentence_memory(sentence.target_tokens)
         ctx.start_sentence()        
@@ -498,7 +497,7 @@ class WriterAgent:
         
         story = WriterStory(writer_sentences)
         story.chapter = chapter
-        self.fix_story(story)
+        self.fix_story(story, params)
         return story
                 
     def write_chapter(self, ctx: ContextWindow, params: WriterParams) -> WriterStory:
@@ -539,7 +538,7 @@ class WriterAgent:
                 paragraph_lines += 1
             
         story = WriterStory(writer_sentences)
-        self.fix_story(story)
+        self.fix_story(story, params)
         return story
 
     def write_story(
@@ -628,7 +627,7 @@ class WriterAgent:
         story = WriterStory(writer_sentences)
 
         # Grammar fix (canonical → natural)
-        self.fix_story(story)
+        self.fix_story(story, params)
 
         print(f"{prefix}. {story.get_story()}")
         return story
