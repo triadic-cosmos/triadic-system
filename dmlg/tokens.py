@@ -289,9 +289,6 @@ class TokenPage:
             self.output_tokens.append(token)
             self.output_tokens_set.add(token.key)
 
-    def get_size_text(self) -> str:
-        return f"{len(self.output_tokens)}"
-
 # ============================================================
 # TokenPages
 # ============================================================

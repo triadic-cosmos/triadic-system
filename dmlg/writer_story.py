@@ -68,7 +68,7 @@ class WriterParams:
     cas_vector: List[float] = None # cas vector
     max_tokens: int = 70 # maximum grammar + lemma tokens per sentence
     max_attempts: int = 100000 # number of retry attempts to generate sentence
-    first_top_k: int = 20 # amount of eligible tokens at start of a sentence
+    first_top_k: int = 30 # amount of eligible tokens at start of a sentence
     top_k: int = 10 # amount of eligible tokens with highest score for sampling
     top_p: float = 0.1 # minimum fraction of highest probability that is eligible
     paragraph_boost: float = 0.5 # logit boost for start of paragraph token

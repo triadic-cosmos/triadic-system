@@ -119,8 +119,8 @@ class TriadicNarratorParams:
     max_paragraph_sentences: int = 30
     max_chapter_lines: int = 100
     min_score: int = 85
-    min_draft_score: int = 50
-    min_transition_score: int = 85
+    min_draft_score: int = 60
+    min_transition_score: int = 90
     evaluations: int = 2
     max_retries: int = 10
     max_lines: int = 40

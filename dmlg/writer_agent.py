@@ -253,14 +253,27 @@ class WriterAgent:
     def show(self, full = False):
         print(f"\n=== Statistics ===")
         self.training.show()        
-        print(f"token input size = {self.configuration.generator_token_input_size()}")
+        print(f"matrix = {self.configuration.generator_token_input_size()} x {self.configuration.token_embedding_dimension}")
+        print(f"page structure = {self.configuration.get_previous_token_classification()}")
         print(f"page count = {len(self.glp_network.page_list)}")
         
         if full:
-            sizes = []
+            steps = [10000, 1000, 100, 10, 2, 1]
+            counts = [0] * len(steps)
             for page in self.glp_network.page_list:
-                sizes.append(page.get_size_text())
-            print(sizes)
+                size = page.output_size()
+                for index, step in enumerate(steps):
+                    if size >= step:
+                        counts[index] += 1
+                        break
+            amounts = []
+            for index, step in enumerate(steps):
+                if counts[index] > 0:
+                    if step == 1:
+                        amounts.append(f"deterministic = {counts[index]}")
+                    else:
+                        amounts.append(f"{step}+ = {counts[index]}")
+            print(f"page candidates = {', '.join(amounts)}")
 
     def show_target(self):
         target_tokens = list(self.glp_network.get_target_tokens())

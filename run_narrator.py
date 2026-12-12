@@ -14,16 +14,17 @@ from dmlg import WriterParams, DATA_FOLDER
 
 # Parameters
 MODELS = ["hyde-mistral"]
-MODEL_PREFIXES = ["base"]
-PREFIXES = ["run13"]
+MODEL_PREFIXES = ["tri"]
+PREFIXES = ["run18"]
 CAS_VECTORS = [None]
 MAX_CHAPTERS = 1000
 MAX_RETRIES = 10
 PARAGRAPH = True
 DRAFT = False
-PROMPT = True
+PROMPT = False
 TRANSFORM = False
 ITERATIVE = True
+MATRIX = False
 LEMMA_BLACKLIST = {}
 SUFFIX = "_transform_book" if TRANSFORM else "_iter_book" if PROMPT or ITERATIVE else "_book"
 
@@ -59,7 +60,8 @@ for index in range(len(PREFIXES)):
     writer_params: WriterParams = WriterParams(
         max_chapters = MAX_CHAPTERS,
         lemma_blacklist = LEMMA_BLACKLIST,
-        cas_vector = cas_vector
+        cas_vector = cas_vector,
+        matrix = MATRIX        
     )
 
     # Create the desired narrator

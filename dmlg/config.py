@@ -2,6 +2,10 @@
 from dataclasses import dataclass, field
 from typing import List
 
+CLASSIFICATIONS = [
+    "unigram", "bigram", "trigram", "quadrigram", "pentagram", "hexagram"
+]
+
 @dataclass
 class Configuration:
     name: str
@@ -48,7 +52,15 @@ class Configuration:
     # ------------------------------------------------------------
     # Derived sizes
     # ------------------------------------------------------------
-    
+
+    def get_previous_token_classification(self) -> str:
+        if self.previous_tokens > 6:
+            return f"{self.previous_tokens}-gram"
+        elif self.previous_tokens < 1:
+            return "invalid"
+        else:
+            return CLASSIFICATIONS[self.previous_tokens]
+
     def generator_token_history_size(self) -> int:
         # current sentence position (1)
         return self.lemma_history * self.context_embedding_dimension + \
