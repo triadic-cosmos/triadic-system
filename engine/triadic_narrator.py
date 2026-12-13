@@ -85,6 +85,20 @@ CHECK_PROMPT = (
 "The second chapter has title '$TITLE2' and text: $SEQ2"
 )
 
+DRAFT_CHECK_PROMPT = (
+"Check if the second paragraph is a natural continuation of the first paragraph. "
+"Assume these should be two consecutive paragraphs in a real fiction book. "
+"The book should be interesting and readable with publishable quality. "
+"Evaluate three dimensions internally: "
+"1) Structural continuity (causality, time, objects, motivations), "
+"2) Emotional continuity (tone, character consistency), "
+"3) Thematic continuity (themes, atmosphere, narrative direction). "
+"Combine these into a single score between 1 and 100, with 100 a perfect continuation. "
+"Do not explain the score. Write the result as: Score: <number> and stop after that. "
+"The first paragraph has as text: $SEQ1\n"
+"The second paragraph has as text: $SEQ2"
+)
+
 BRIDGE_PROMPT = (
 "Write a short transition of around 5 lines from the first chapter to the second chapter. "
 "Keep it subtle and do not summarize or repeat either chapter. "
@@ -116,11 +130,11 @@ class TriadicNarratorParams:
     max_transition_sentences: int = 15
     min_paragraphs: int = 5
     min_paragraph_sentences: int = 5
-    max_paragraph_sentences: int = 30
+    max_paragraph_sentences: int = 20
     max_chapter_lines: int = 100
     min_score: int = 85
-    min_draft_score: int = 60
-    min_transition_score: int = 90
+    min_draft_score: int = 70
+    min_transition_score: int = 95
     evaluations: int = 2
     max_retries: int = 10
     max_lines: int = 40
@@ -395,21 +409,48 @@ class TriadicParagraphNarrator:
                 if len(paragraph) > self.params.max_paragraph_sentences or \
                    len(paragraph) < self.params.min_paragraph_sentences:
                     continue
-                
-                # Moderate paragraph
+
                 print(f"Generated paragraph has {len(paragraph)} lines")
-                for _ in range(self.params.max_retries):
-                    fix_prompt = FIX_PARAGRAPH_PROMPT \
-                        .replace("$PREVIOUS", " ".join(previous_paragraph)) \
-                        .replace("$WORLD", self.params.world_prompt) \
-                        + " ".join(paragraph)
-                    moderated = self.llm.moderate(fix_prompt, f"WRITE-{chapter_nr}",
-                        paragraph, self.params.max_tokens)
-                    if len(moderated) > 1:
-                        break
-                    moderated = None                
-                if not moderated:
-                    continue
+                if self.params.draft:
+                    # Determine a score for the paragraph
+                    score = 0
+                    for _ in range(self.params.max_retries):
+                        score = self.llm.score(paragraph, "", self.params.max_tokens)
+                        if score > 0:
+                            break
+                    print(f"The paragraph has score {score}")
+                    if score < self.params.min_score:
+                        continue
+                                        
+                    # Check if paragraph is a good continuation
+                    if previous_paragraph:                    
+                        check_prompt = DRAFT_CHECK_PROMPT \
+                            .replace("$SEQ1", " ".join(previous_paragraph)) \
+                            .replace("$SEQ2", " ".join(paragraph))
+                        transition_score = 0
+                        for _ in range(self.params.max_retries):
+                            transition_score = self.llm.score_prompt(check_prompt, self.params.max_tokens)
+                            if transition_score > 0:
+                                break
+                        print(f"The paragraph has transition score {transition_score}")                            
+                        if transition_score < self.params.min_transition_score:
+                            continue
+                        
+                    moderated = paragraph
+                else:
+                    # Moderate paragraph
+                    for _ in range(self.params.max_retries):
+                        fix_prompt = FIX_PARAGRAPH_PROMPT \
+                            .replace("$PREVIOUS", " ".join(previous_paragraph)) \
+                            .replace("$WORLD", self.params.world_prompt) \
+                            + " ".join(paragraph)
+                        moderated = self.llm.moderate(fix_prompt, f"WRITE-{chapter_nr}",
+                            paragraph, self.params.max_tokens)
+                        if len(moderated) > 1:
+                            break
+                        moderated = None                
+                    if not moderated:
+                        continue
                 
                 # Add moderated paragraph to chapter
                 print(f"Moderated paragraph has {len(moderated)} lines")                                    

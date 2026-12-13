@@ -13,8 +13,8 @@ class Configuration:
     # ------------------------------------------------------------
     # GLP model parameters
     # ------------------------------------------------------------
-    first_hidden_size: int = 384
-    other_hidden_size: int = 384
+    first_hidden_size: int = 256
+    other_hidden_size: int = 256
     token_embedding_dimension: int = 48
     context_embedding_dimension: int = 12
     
@@ -26,7 +26,7 @@ class Configuration:
     paragraph_divider = 30
     lemma_history: int = 128
     grammar_history: int = 128
-    previous_tokens: int = 3
+    previous_tokens: int = 5
 
     # ------------------------------------------------------------
     # Curriculum parameters
