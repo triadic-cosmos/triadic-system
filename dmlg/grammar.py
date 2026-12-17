@@ -323,14 +323,30 @@ class GrammarEngine:
         parts = [t.text for t in tokens]
         return self.convert_from_canonical_parts(parts)
 
-    # fixes some typical issues within generated canonical form
+    # Apply some basic fixing rules to solve common issues         
     def fix_natural(self, natural: str) -> str:
-        return natural \
-            .replace("I is", "I am") \
-            .replace("I are", "I am") \
-            .replace("I can you ", "I can ") \
-            .replace("I do you ", "I do ") \
-            .replace("I am you ", "I am ")
+        fixed = natural
+        fixed = fixed.replace(" n't", " not")
+        fixed = fixed.replace(" '", "'")
+        fixed = fixed.replace(" a a", " an a")        
+        fixed = fixed.replace(" woulds", " would")
+        fixed = fixed.replace("I is", "I am")
+        fixed = fixed.replace("I can you ", "I can ")
+        fixed = fixed.replace("I do you ", "I do ")
+        fixed = fixed.replace("I am you ", "I am ")
+        fixed = fixed.replace("I going", "I'm going")        
+        fixed = fixed.replace("I are", "I am")       
+        fixed = fixed.replace(" to are"," to be")
+        fixed = fixed.replace(" not are", " not be")
+        fixed = fixed.replace(" can are", " can be")
+        fixed = fixed.replace(" shall are", " shall be")
+        fixed = fixed.replace(" may are", " may be")
+        fixed = fixed.replace(" will are", " will be")
+        fixed = fixed.replace(" would are", " would be")
+        fixed = fixed.replace(" could are", " could be")      
+        fixed = fixed.replace(" should are", " should be")
+        fixed = fixed.replace(" america", " America")
+        return fixed
 
     def convert_from_canonical_parts(self, tokens: List[str]) -> str:
         output = []

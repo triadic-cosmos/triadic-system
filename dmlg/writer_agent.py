@@ -418,15 +418,7 @@ class WriterAgent:
     def fix_story(self, story: WriterStory, params: WriterParams):
         grammar_fixed_count = 0 
         for sentence in story.sentences:
-            # Applies some basic fixing rules to solve common issues
-            fixed = sentence.natural            
-            fixed = fixed.replace(" n't", " not")
-            fixed = fixed.replace(" '", "'")
-            fixed = fixed.replace(" a a", " an a")
-            fixed = fixed.replace(" to are"," to be")
-            fixed = fixed.replace(" woulds", " would")
-            fixed = fixed.replace("I going", "I'm going")
-            fixed = fixed.replace(" america", " America")
+            fixed = sentence.natural
             if params.fix_grammar:
                 grammar_fixed = self.environment.grammar.fix_grammar(fixed)
                 if fixed != grammar_fixed:

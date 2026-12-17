@@ -74,4 +74,4 @@ class WriterParams:
     paragraph_boost: float = 0.8 # logit boost for start of paragraph token
     temperature: float = 0.1 # small scoring bias to equalize token scoring
     matrix: bool = False # use prediction matrix for inference
-    fix_grammar: bool = True # use a grammar fixer as post processing
+    fix_grammar: bool = False # use a grammar fixer as post processing
