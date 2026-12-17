@@ -151,10 +151,6 @@ class WriterAgent:
     def evaluate_curriculum(self, curriculum: Curriculum, verbose: bool = False) -> ModelEvaluation:
         sentences = 0
         samples = 0
-        allowed = 0
-        both_blocked = 0
-        grammar_blocked = 0
-        lemma_blocked = 0
         top_rank = 0
         not_top_rank = 0
         total_logit = 0
@@ -172,14 +168,6 @@ class WriterAgent:
                 samples += 1
                 total_logit += evaluation.logit
                 
-                if evaluation.allowed:
-                    allowed += 1
-                if evaluation.grammar_blocked and evaluation.lemma_blocked:
-                    both_blocked += 1
-                if evaluation.grammar_blocked:
-                    grammar_blocked += 1
-                if evaluation.lemma_blocked:
-                    lemma_blocked += 1                    
                 if evaluation.rank <= 1:
                     top_rank += 1
                 else:
@@ -222,11 +210,6 @@ class WriterAgent:
             print(f"avg = {sum(candidates) / samples:.1f}")
             print(f"median = {candidates[median_index]}")
             print(f"max = {max(candidates)}")
-            print("--- Rule Based ---")
-            print(f"allowed = {allowed}")
-            print(f"both blocked = {both_blocked}")
-            print(f"grammar blocked = {grammar_blocked}")
-            print(f"lemma blocked = {lemma_blocked}")
             print("--- Rank ---")
             print(f"avg = {sum(ranks) / samples:.1f}")
             print(f"median = {ranks[median_index]}")

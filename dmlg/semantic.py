@@ -5,7 +5,6 @@ import string
 import re
 
 from .config import Configuration
-from .rulebased import BAD_START, BAD_END
 from .writer_story import WriterParams
 
 VERBOSE = False
@@ -50,18 +49,6 @@ class SemanticEngine:
         
         if nr_words > params.max_words:
             # can happen, this is not logged as error condition
-            return False
-
-        # forbidden starts of sentences
-        first = words[0]
-        if first in BAD_START:
-            self._log("START")
-            return False
-        
-        # forbidden ends of sentences
-        last = words[-1]
-        if last in BAD_END:
-            self._log("END")
             return False
 
         # check if sentence is already generated before

@@ -126,7 +126,6 @@ class GrammarEngine:
         
         # check if sentence ends properly
         if tokenlen < 3:
-            print("G:LENGTH")
             return False
         if tokens[tokenlen - 1].text != "<EOL>":
             print("G:EOL")
@@ -137,7 +136,6 @@ class GrammarEngine:
 
         # must contain at least one verb (any VERB-* prefix)
         if not any(t.text.startswith("<VERB-") for t in tokens):
-            print("G:VERB")
             return False
 
         return True

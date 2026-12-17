@@ -16,7 +16,7 @@ from .curriculum import Curriculum, CurriculumSentence
 from .tokens import TokenPage
 from .training import TrainingSampleSentence
 
-DATA_FOLDER: str = "../triadic-data/toy-system/toy-system-v13/"
+DATA_FOLDER: str = "../triadic-data/toy-system/toy-system-v14/"
 MODEL_FILENAME: str = "_model.bin"
 EMBEDDING_FILENAME: str = "_embedding.json"
 TOKENS_FILENAME: str = "_tokens.txt"

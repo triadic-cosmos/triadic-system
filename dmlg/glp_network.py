@@ -13,7 +13,6 @@ from .writer_story import WriterParams
 from .context import ModelInput, InputEncoder
 from .basic_neural import BasicNeuralNetwork
 from .training import TrainingSampleSentence
-from .rulebased import RuleBasedFilter
 from .tokens import (
     Token,
     TargetToken,
@@ -21,8 +20,6 @@ from .tokens import (
     TokenPage,
     LemmaEmbeddingDictionary
 )
-
-RULE_BASED: RuleBasedFilter = RuleBasedFilter()
 
 # ============================================================
 # Evaluation
@@ -34,9 +31,6 @@ class Evaluation:
     candidates: int
     logit: float
     rank: int
-    allowed: bool
-    grammar_blocked: bool    
-    lemma_blocked: bool
 
 # ============================================================
 # GlpNetwork
@@ -303,22 +297,14 @@ class GlpNetwork:
             # Encode input and advance context
             page: TokenPage = self.pages.get(model_input.window.previous_key(), self.page_list[0])
             encoded_input = self.encoder.encode_token(model_input)
-            incompatible_grammar = RULE_BASED.determine_incompatible_grammar(model_input, 1)
-            incompatible_lemma = RULE_BASED.determine_incompatible_lemma(model_input)                        
             model_input.window.add_target_token(target)
 
             # Skip a fully deterministic choice
             if len(page.output_tokens) <= 1:
                 continue            
  
-            # Do rule-based filtering
-            filtered_candidates = []
-            # Prevent filtering of target
-            for tok in page.output_tokens:
-                if tok == target or \
-                   (tok.grammar.text not in incompatible_grammar and \
-                    tok.lemma.lower_text not in incompatible_lemma):
-                    filtered_candidates.append(tok)
+            # Get candidates from page
+            filtered_candidates = page.output_tokens
                     
             # Skip very small and very large candidates sets        
             num_candidates = len(filtered_candidates)
@@ -348,9 +334,6 @@ class GlpNetwork:
                     mlp_logits.append(mlp_logit)
 
             # Create evaluation
-            grammar_blocked = target.grammar.text in incompatible_grammar
-            lemma_blocked = target.lemma.lower_text in incompatible_lemma
-            allowed = not grammar_blocked and not lemma_blocked
             if mlp_logits:
                 mlp_logits.sort(reverse=True)
                 mlp_distance = target_logit - mlp_logits[0]
@@ -358,12 +341,10 @@ class GlpNetwork:
                                     
                 evaluations.append(Evaluation(
                     target, num_candidates,
-                    mlp_distance, mlp_rank,
-                    allowed, grammar_blocked, lemma_blocked))
+                    mlp_distance, mlp_rank))
             else:
                 evaluations.append(Evaluation(
-                    target, len(filtered_candidates), 0, 1,
-                    allowed, grammar_blocked, lemma_blocked))
+                    target, len(filtered_candidates), 0, 1))
                  
         return evaluations
         
@@ -376,10 +357,7 @@ class GlpNetwork:
         if model_input.window.last_token().is_end_punctuation():
             return [TokenLogit(TargetToken.EOL, 1.0)]
         
-        # Determine incompatible tokens
         min_tokens = params.min_words
-        incompatible_grammar = RULE_BASED.determine_incompatible_grammar(model_input, min_tokens)
-        incompatible_lemma = RULE_BASED.determine_incompatible_lemma(model_input)
         
         # Infer proposal 
         with torch.no_grad():
@@ -392,14 +370,9 @@ class GlpNetwork:
             prediction = normalize(prediction)
 
         # Find all eligible candidates
-        candidates = []
-        norms = []
         page: TokenPage = self.pages.get(model_input.window.previous_key(), self.page_list[0])        
-        for tok in page.output_tokens:
-            if tok.grammar.text not in incompatible_grammar and \
-               tok.lemma.lower_text not in incompatible_lemma:
-                   candidates.append(tok)
-                   norms.append(self.lemma_embedding_dict.get_normalized(tok))
+        candidates = page.output_tokens
+        norms = [self.lemma_embedding_dict.get_normalized(tok) for tok in candidates]
 
         # Check amount of candidates
         if len(candidates) == 0:
