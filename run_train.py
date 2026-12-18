@@ -3,7 +3,7 @@ from engine.triadic_trainer import TriadicTrainer
 
 import time
 
-MODEL = "hyde-mistral"
+MODEL = "oz"
 PREFIX = "base"
 TRAIN = True
 OPTIMIZE = False

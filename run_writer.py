@@ -4,10 +4,10 @@ from dmlg import WriterParams
 
 import time
 
-MODEL = "hyde"
-PREFIX = "base1"
-MAX_LINES = 3000
-MAX_CHAPTERS = 50
+MODEL = "oz"
+PREFIX = "base"
+MAX_LINES = 5000
+MAX_CHAPTERS = 100
 LEMMA_BLACKLIST = {}
 PROMPT = []
 CAS_VECTOR = [1] * 0
