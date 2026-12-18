@@ -131,11 +131,11 @@ class TriadicNarratorParams:
     min_paragraphs: int = 5
     min_paragraph_sentences: int = 5
     max_paragraph_sentences: int = 30
-    paragraph_sliding_window: int = 40
+    paragraph_sliding_window: int = 50
     max_chapter_lines: int = 100
     min_score: int = 85
     min_draft_score: int = 70
-    min_transition_score: int = 90
+    min_transition_score: int = 50
     evaluations: int = 2
     max_retries: int = 10
     max_lines: int = 40
@@ -422,22 +422,7 @@ class TriadicParagraphNarrator:
                             break
                     print(f"The paragraph has score {score}")
                     if score < self.params.min_score:
-                        continue
-                                        
-                    # Check if paragraph is a good continuation
-                    if previous_paragraph:                    
-                        check_prompt = DRAFT_CHECK_PROMPT \
-                            .replace("$SEQ1", " ".join(previous_paragraph)) \
-                            .replace("$SEQ2", " ".join(paragraph))
-                        transition_score = 0
-                        for _ in range(self.params.max_retries):
-                            transition_score = self.llm.score_prompt(check_prompt, self.params.max_tokens)
-                            if transition_score > 0:
-                                break
-                        print(f"The paragraph has transition score {transition_score}")                            
-                        if transition_score < self.params.min_transition_score:
-                            continue
-                        
+                        continue                                                                
                     moderated = paragraph
                 else:
                     # Moderate paragraph
@@ -454,12 +439,32 @@ class TriadicParagraphNarrator:
                     if not moderated:
                         continue
                 
+                # Check if paragraph is a good continuation
+                if previous_paragraph:                    
+                    check_prompt = DRAFT_CHECK_PROMPT \
+                        .replace("$SEQ1", " ".join(previous_paragraph)) \
+                        .replace("$SEQ2", " ".join(paragraph))
+                    transition_score = 0
+                    for _ in range(self.params.max_retries):
+                        transition_score = self.llm.score_prompt(check_prompt, self.params.max_tokens)
+                        if transition_score > 0:
+                            break
+                    print(f"The paragraph has transition score {transition_score}")                            
+                    if transition_score < self.params.min_transition_score:
+                        continue
+                
                 # Add moderated paragraph to chapter
                 print(f"Moderated paragraph has {len(moderated)} lines")                                    
                 chapter_lines += len(paragraph)
                 chapter_paragraphs.append(moderated)
                 previous_paragraph += moderated
-                previous_paragraph = previous_paragraph[-self.params.paragraph_sliding_window:]
+                
+                # Reset the paragraph sliding window at start of each chapter
+                if len(chapter_paragraphs) <= 1:
+                    previous_paragraph = moderated.copy()
+                else:
+                    previous_paragraph = previous_paragraph[-self.params.paragraph_sliding_window:]
+                print(f"Chapter has {len(previous_paragraph)} previous paragraph lines")
                 ctx = copy_ctx
                 
                 # Check if current chapter has ended
