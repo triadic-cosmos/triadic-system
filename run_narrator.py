@@ -13,9 +13,9 @@ from engine.triadic_llm import TriadicLLM
 from dmlg import WriterParams, DATA_FOLDER
 
 # Parameters
-MODELS = ["hyde-mistral"]
-MODEL_PREFIXES = ["tri"]
-PREFIXES = ["run18"]
+MODELS = ["oz"]
+MODEL_PREFIXES = ["base"]
+PREFIXES = ["run1"]
 CAS_VECTORS = [None]
 MAX_CHAPTERS = 1000
 MAX_RETRIES = 10
@@ -29,10 +29,9 @@ LEMMA_BLACKLIST = {}
 SUFFIX = "_transform_book" if TRANSFORM else "_iter_book" if PROMPT or ITERATIVE else "_book"
 
 WORLD_PROMPT = (
-"The main characters are Jekyll and Hyde. "
-"Where appropriate you can also use Alice as curious girl. "
-"For fun you can also use Timmy, the insatiable hungry raccoon with huge appetite. "
-"Strongly avoid using additional characters. "
+"The main hero character is Dorothy. "
+"The main villain character is the Wizard. "
+"Try to limit the amount of characters in the narrative. "
 )
 
 # Main

@@ -130,11 +130,12 @@ class TriadicNarratorParams:
     max_transition_sentences: int = 15
     min_paragraphs: int = 5
     min_paragraph_sentences: int = 5
-    max_paragraph_sentences: int = 20
+    max_paragraph_sentences: int = 30
+    paragraph_sliding_window: int = 40
     max_chapter_lines: int = 100
     min_score: int = 85
     min_draft_score: int = 70
-    min_transition_score: int = 95
+    min_transition_score: int = 90
     evaluations: int = 2
     max_retries: int = 10
     max_lines: int = 40
@@ -393,6 +394,7 @@ class TriadicParagraphNarrator:
             if self.writer_params.cas_vector:
                 ctx.set_cas_vector(self.writer_params.cas_vector)
             
+            # Sliding window of previous paragraph lines
             previous_paragraph = []
             chapter_paragraphs = []
             chapter_nr = 1
@@ -456,15 +458,21 @@ class TriadicParagraphNarrator:
                 print(f"Moderated paragraph has {len(moderated)} lines")                                    
                 chapter_lines += len(paragraph)
                 chapter_paragraphs.append(moderated)
-                previous_paragraph = moderated
+                previous_paragraph += moderated
+                previous_paragraph = previous_paragraph[-self.params.paragraph_sliding_window:]
                 ctx = copy_ctx
                 
                 # Check if current chapter has ended
                 if (story.chapter or chapter_lines >= self.params.max_chapter_lines) and \
                    len(chapter_paragraphs) >= self.params.min_paragraphs:
+                    all_lines = []
+                    for paragraph in chapter_paragraphs:
+                        all_lines += paragraph
+                    all_lines = all_lines[:self.params.paragraph_sliding_window]
+                    
                     # Generate title using first paragraph only
                     for _ in range(self.params.max_retries):                            
-                        title = self.llm.generate_title(chapter_paragraphs[0], self.params.max_tokens)
+                        title = self.llm.generate_title(all_lines, self.params.max_tokens)
                         title = title.replace('"', "")
                         if title != "Untitled":
                             break
