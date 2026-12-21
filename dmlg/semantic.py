@@ -29,6 +29,10 @@ class SemanticEngine:
         if sentence.startswith("#"):
             sentence = sentence[2:]
         
+        # no comma at start of sentence
+        if sentence.startswith(","):
+            return False
+        
         # check if sentence ends with punctuation
         if not (sentence.endswith(".") or sentence.endswith("!") or sentence.endswith("?")):
             self._log("PUNCTUATION")

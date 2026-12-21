@@ -135,7 +135,7 @@ class TriadicNarratorParams:
     max_chapter_lines: int = 100
     min_score: int = 85
     min_draft_score: int = 70
-    min_transition_score: int = 50
+    min_transition_score: int = 85
     evaluations: int = 2
     max_retries: int = 10
     max_lines: int = 40
@@ -399,6 +399,7 @@ class TriadicParagraphNarrator:
             chapter_paragraphs = []
             chapter_nr = 1
             chapter_lines = 0
+            chapter_scores = []
             
             while chapter_nr <= self.params.max_chapters:
                 print(f"Chapter {chapter_nr} at line {chapter_lines} and paragraph {len(chapter_paragraphs)}")
@@ -414,18 +415,9 @@ class TriadicParagraphNarrator:
 
                 print(f"Generated paragraph has {len(paragraph)} lines")
                 if self.params.draft:
-                    # Determine a score for the paragraph
-                    score = 0
-                    for _ in range(self.params.max_retries):
-                        score = self.llm.score(paragraph, "", self.params.max_tokens)
-                        if score > 0:
-                            break
-                    print(f"The paragraph has score {score}")
-                    if score < self.params.min_score:
-                        continue                                                                
                     moderated = paragraph
                 else:
-                    # Moderate paragraph
+                    # Moderate the paragraph
                     for _ in range(self.params.max_retries):
                         fix_prompt = FIX_PARAGRAPH_PROMPT \
                             .replace("$PREVIOUS", " ".join(previous_paragraph)) \
@@ -438,12 +430,22 @@ class TriadicParagraphNarrator:
                         moderated = None                
                     if not moderated:
                         continue
-                
+
+                # Determine a score for the paragraph
+                score = 0
+                for _ in range(self.params.max_retries):
+                    score = self.llm.score(moderated, "", self.params.max_tokens)
+                    if score > 0:
+                        break
+                print(f"The paragraph has score {score}")
+                if score < self.params.min_score:
+                    continue                                                                
+
                 # Check if paragraph is a good continuation
                 if previous_paragraph:                    
                     check_prompt = DRAFT_CHECK_PROMPT \
                         .replace("$SEQ1", " ".join(previous_paragraph)) \
-                        .replace("$SEQ2", " ".join(paragraph))
+                        .replace("$SEQ2", " ".join(moderated))
                     transition_score = 0
                     for _ in range(self.params.max_retries):
                         transition_score = self.llm.score_prompt(check_prompt, self.params.max_tokens)
@@ -452,17 +454,21 @@ class TriadicParagraphNarrator:
                     print(f"The paragraph has transition score {transition_score}")                            
                     if transition_score < self.params.min_transition_score:
                         continue
-                
+                else:
+                    transition_score = 100
+
                 # Add moderated paragraph to chapter
                 print(f"Moderated paragraph has {len(moderated)} lines")                                    
                 chapter_lines += len(paragraph)
                 chapter_paragraphs.append(moderated)
-                previous_paragraph += moderated
+                chapter_scores.append(score)
+                chapter_scores.append(transition_score)
                 
                 # Reset the paragraph sliding window at start of each chapter
                 if len(chapter_paragraphs) <= 1:
                     previous_paragraph = moderated.copy()
                 else:
+                    previous_paragraph += moderated                
                     previous_paragraph = previous_paragraph[-self.params.paragraph_sliding_window:]
                 print(f"Chapter has {len(previous_paragraph)} previous paragraph lines")
                 ctx = copy_ctx
@@ -487,6 +493,7 @@ class TriadicParagraphNarrator:
                     
                     # Write chapter to output
                     output_file.write(f"% CHAPTER {chapter_nr}\n")
+                    output_file.write(f"% SCORES = {chapter_scores}\n")
                     output_file.write(f"\chapter{{{title}}}\n\n")
                     for index, paragraph in enumerate(chapter_paragraphs):
                         output_file.write(f"% PARAGRAPH {index + 1}\n")                        
@@ -500,6 +507,7 @@ class TriadicParagraphNarrator:
                     moderated_lines = []
                     chapter_nr += 1
                     chapter_lines = 0
+                    chapter_scores = []
             
             output_file.write(f"% Elapsed time : {time.perf_counter() - start:.1f} s\n\n")
 
