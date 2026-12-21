@@ -10,7 +10,7 @@ MAX_LINES = 5000
 MAX_CHAPTERS = 100
 LEMMA_BLACKLIST = {}
 PROMPT = []
-CAS_VECTOR = [1] * 0
+CAS_VECTOR = [1.0, 0, 0, 0]
 MATRIX = False
 
 # Generation main using keywords, prompt and beam search

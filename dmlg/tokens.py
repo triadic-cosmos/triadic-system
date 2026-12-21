@@ -288,6 +288,16 @@ class TokenPage:
         if token.key not in self.output_tokens_set:            
             self.output_tokens.append(token)
             self.output_tokens_set.add(token.key)
+            
+    def remove_output_token(self, token: TargetToken):
+        if token.key in self.output_tokens_set:
+            found = None
+            for t in self.output_tokens:
+                if t.key == token.key:
+                    found = t
+            if found:
+                self.output_tokens.remove(found)
+                self.output_tokens_set.remove(token.key)
 
 # ============================================================
 # TokenPages

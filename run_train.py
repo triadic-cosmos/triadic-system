@@ -8,7 +8,7 @@ PREFIX = "base"
 TRAIN = True
 OPTIMIZE = False
 EVALUATE = False
-CAS_VECTOR_SIZE = 0
+CAS_VECTOR_SIZE = 4
 
 # Training a dataset model with epoch variants
 start = time.perf_counter()

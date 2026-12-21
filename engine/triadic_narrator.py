@@ -39,6 +39,7 @@ FIX_PARAGRAPH_PROMPT = (
 "Make sure it is a proper follow-up story paragraph for the given previous paragraph! "
 "There is no need to repeat material from the previous paragraph. "
 "Ensure that the transition from previous to the new paragraph is smooth and logical. "
+"Strongly avoid any big or abrupt changes in characters or locations! "
 "Make it narratively coherent, a literary masterpiece. "
 "Do not repeat anything from the supplied previous paragraph. "
 "Use purely descriptive sentences, no conversations. Do not add a title! "
@@ -135,7 +136,7 @@ class TriadicNarratorParams:
     max_chapter_lines: int = 100
     min_score: int = 85
     min_draft_score: int = 70
-    min_transition_score: int = 85
+    min_transition_score: int = 90
     evaluations: int = 2
     max_retries: int = 10
     max_lines: int = 40

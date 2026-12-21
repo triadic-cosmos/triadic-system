@@ -43,7 +43,21 @@ class TrainingBatchBuilder:
 
         # Create training sample
         sentence.sample = TrainingSampleSentence(model_input, target_tokens)
-                                
+            
+    # remove singleton sentences from curriculum
+    def cleanup_curriculum(self, curriculum: Curriculum) -> Curriculum:
+        cleaned = Curriculum()
+        count = 0
+        for pos, sentence in enumerate(curriculum.sentences):
+            sample: TrainingSampleSentence = sentence.sample
+            if self.agent.glp_network.has_branching(sample.target_tokens, 2):
+                cleaned.sentences.append(sentence)
+            else:
+                self.agent.glp_network.remove_target_tokens(sample.target_tokens)
+                count += 1
+        print(f"Removed sentences = {count}")
+        return cleaned
+            
     def build_curriculum(self, curriculum_list: List[Curriculum], cas_vector_size: int = 0) -> Curriculum:
         combined_curriculum = Curriculum()
         total_samples: int = 0
@@ -76,8 +90,10 @@ class TrainingBatchBuilder:
                 combined_curriculum.sentences.append(sentence)
                             
         print(f"Total {total_samples} unique samples in {len(combined_curriculum.sentences)} sentences")
+        if self.agent.configuration.cleanup_curriculum:
+            return self.cleanup_curriculum(combined_curriculum)
         return combined_curriculum
-
+    
 @dataclass
 class AgentBuilder:
     configuration: Configuration
@@ -195,6 +211,6 @@ class AgentBuilder:
         
         training_builder: TrainingBatchBuilder = TrainingBatchBuilder(agent)
         combined_curriculum: Curriculum = training_builder.build_curriculum(
-            curriculum, self.configuration.get_cas_vector_size())
+            curriculum, self.configuration.get_cas_vector_size())        
         
         agent.evaluate_curriculum(combined_curriculum, verbose)

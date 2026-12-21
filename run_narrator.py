@@ -15,8 +15,8 @@ from dmlg import WriterParams, DATA_FOLDER
 # Parameters
 MODELS = ["oz"]
 MODEL_PREFIXES = ["base"]
-PREFIXES = ["run1"]
-CAS_VECTORS = [None]
+PREFIXES = ["run4"]
+CAS_VECTORS = [[2.0, 0.0, 0.0, 0.0]]
 MAX_CHAPTERS = 1000
 MAX_RETRIES = 10
 PARAGRAPH = True

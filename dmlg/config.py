@@ -32,6 +32,7 @@ class Configuration:
     # Curriculum parameters
     # ------------------------------------------------------------
     no_roundtrip: bool = True
+    cleanup_curriculum: bool = True
     max_sentences: int = 100000
     min_sentence_length: int = 10
 

@@ -119,6 +119,35 @@ class GlpNetwork:
 
         return target_tokens
 
+    def remove_target_tokens(self, tokens: List[TargetToken]):
+        previous_tokens: List[str] = [Token.EOL.text] * self.configuration.previous_tokens
+        for token in tokens:
+            if token.grammar.is_eol():
+                break
+            key = ":".join(previous_tokens)
+            if not key in self.pages:
+                continue
+            page: TokenPage = self.pages[key]
+            page.remove_output_token(token)
+            if page.output_size() == 0:
+                self.pages.pop(key)
+            previous_tokens.pop(0)
+            previous_tokens.append(token.lemma.text)
+        
+    def has_branching(self, tokens: List[TargetToken], minimum: int) -> bool:
+        previous_tokens: List[str] = [Token.EOL.text] * self.configuration.previous_tokens
+        for token in tokens:
+            if token.grammar.is_eol():
+                return False
+            previous_tokens.pop(0)
+            previous_tokens.append(token.lemma.text)
+            page: TokenPage = self.pages.get(":".join(previous_tokens))
+            if not page:
+                return False
+            if page.output_size() >= minimum:
+                return True
+        return False
+
     def create_lemma_embedding_dictionary(self) -> LemmaEmbeddingDictionary:
         return LemmaEmbeddingDictionary(self.configuration.token_embedding_dimension)
     
@@ -292,7 +321,10 @@ class GlpNetwork:
         evaluations = []
         model_input = sample.model_input.copy()
         model_input.window.start_sentence()
-
+        cas_size = self.configuration.get_cas_vector_size()
+        if  cas_size > 0:
+            model_input.window.set_cas_vector([1.0] * cas_size)                                              
+                                               
         for target in sample.target_tokens:
             # Encode input and advance context
             page: TokenPage = self.pages.get(model_input.window.previous_key(), self.page_list[0])
