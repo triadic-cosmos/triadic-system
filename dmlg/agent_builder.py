@@ -1,7 +1,7 @@
 # agent_builder.py
 from dataclasses import dataclass, field
-from os.path import isfile, join
-from os import listdir
+from os.path import isdir, join
+from os import listdir, mkdir
 from pathlib import Path
 from typing import List
 
@@ -19,6 +19,7 @@ from .training import TrainingSampleSentence
 DATA_FOLDER: str = "../triadic-data/toy-system/toy-system-v14/"
 MODEL_FILENAME: str = "_model.bin"
 EMBEDDING_FILENAME: str = "_embedding.json"
+TOKEN_FOLDER_FILENAME: str = "token"
 TOKENS_FILENAME: str = "_tokens.txt"
 OUTPUT_FILENAME: str = "_output.txt"
 BACKUP_EXTENSION: str = ".bak"
@@ -134,23 +135,34 @@ class AgentBuilder:
         return agent
         
     def build_curriculum(self, environment: WriterEnvironment, name: str) -> List[Curriculum]:
-        folder_filename = self.curriculum_folder_filename(environment, name)
-        files = [join(folder_filename, f) for f in listdir(folder_filename)]
-        book_files = [f for f in files if isfile(f) and f.endswith(".txt") and not "_tokens" in f]
-        # original book files are not present, use the tokenized versions
+        book_folder_filename = self.curriculum_folder_filename(environment, name)
+        token_folder_filename = self.curriculum_folder_filename(environment, TOKEN_FOLDER_FILENAME)
+
+        # read original book files
+        if isdir(book_folder_filename):
+            book_files = [f for f in listdir(book_folder_filename) if f.endswith(".txt") and not "_tokens" in f]
+        else:
+            book_files = []
+        
+        # create token folder if not present
+        if not isdir(token_folder_filename):
+            mkdir(token_folder_filename)
+        
+        # original book files are not present, use the available tokenized versions
         if len(book_files) == 0:
-            book_files = [f.replace("_tokens", "") for f in files if isfile(f) and f.endswith(".txt") and "_tokens" in f]                        
+            book_files = [f.replace("_tokens", "") for f in listdir(token_folder_filename) if f.endswith(".txt") and "_tokens" in f]   
         print(f"curriculum files = {len(book_files)}")
 
         curriculum_list = []
-        for curriculum_filename in book_files:            
-            preprocessed_filename = curriculum_filename.replace(".txt","_tokens.txt")            
+        for curriculum_filename in book_files:
+            preprocessed_filename = join(token_folder_filename, curriculum_filename).replace(".txt","_tokens.txt")
             curriculum = Curriculum()
             if Path(preprocessed_filename).is_file():
                 curriculum.read_prepocessed(preprocessed_filename, environment)
                 print(f"Read preprocessed curriculum from {preprocessed_filename}.")
-            else: 
-                curriculum.read_curriculum(curriculum_filename, environment)
+            else:
+                book_filename = join(book_folder_filename, curriculum_filename)
+                curriculum.read_curriculum(book_filename, environment)
                 curriculum.write_curriculum(preprocessed_filename)
                 print(f"Created curriculum from {curriculum_filename}.")
             curriculum_list.append(curriculum)
