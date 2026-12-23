@@ -337,6 +337,7 @@ class GrammarEngine:
         fixed = fixed.replace("I am you ", "I am ")
         fixed = fixed.replace("I going", "I'm going")        
         fixed = fixed.replace("I are", "I am")
+        fixed = fixed.replace("It are ", "It is ")
         fixed = fixed.replace(" it are"," it is")
         fixed = fixed.replace(" to are"," to be")
         fixed = fixed.replace(" not are", " not be")

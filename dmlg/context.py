@@ -2,7 +2,7 @@
 from dataclasses import dataclass, field
 from typing import List
 
-from .tokens import Token, TargetToken, HISTORY_TOKENS, GRAMMAR_EMBEDDING
+from .tokens import Token, TargetToken, GRAMMAR_EMBEDDING
 from .config import Configuration
 
 # ============================================================
@@ -29,13 +29,14 @@ class TokenHistory:
         self.clear_position()
             
     def add(self, token: TargetToken):
-        emb_lemma = self.lemma_embedding_dict.get_context_embedding(
-            token, self.context_dimension)
+        self.position += 1        
         emb_grammar = GRAMMAR_EMBEDDING[token.grammar.text]
-        self.lemma_tokens = emb_lemma + self.lemma_tokens[:-len(emb_lemma)]
-        self.grammar_tokens.pop(-1)
-        self.grammar_tokens.insert(0, emb_grammar)
-        self.position += 1
+        if emb_grammar:        
+            emb_lemma = self.lemma_embedding_dict.get_context_embedding(
+                token, self.context_dimension)
+            self.lemma_tokens = emb_lemma + self.lemma_tokens[:-len(emb_lemma)]
+            self.grammar_tokens.pop(-1)
+            self.grammar_tokens.insert(0, emb_grammar)
     
     def get(self):
         cur_pos = self.position / self.divider
