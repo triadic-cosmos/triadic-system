@@ -7,8 +7,6 @@ MODEL = "oz"
 PREFIX = "base"
 TRAIN = True
 OPTIMIZE = False
-EVALUATE = False
-CAS_VECTOR_SIZE = 4
 
 # Training a dataset model with epoch variants
 start = time.perf_counter()
@@ -18,7 +16,7 @@ trainer: TriadicTrainer = TriadicTrainer()
 if OPTIMIZE:
     trainer.optimize(MODEL, PREFIX)
 elif TRAIN:
-    trainer.train(MODEL, PREFIX, EVALUATE, CAS_VECTOR_SIZE)
+    trainer.train(MODEL, PREFIX)
 else:
     trainer.evaluate(MODEL, PREFIX, True)
 

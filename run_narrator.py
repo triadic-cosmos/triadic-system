@@ -13,10 +13,10 @@ from engine.triadic_llm import TriadicLLM
 from dmlg import WriterParams, DATA_FOLDER
 
 # Parameters
-MODELS = ["oz"]
+MODELS = ["mix"]
 MODEL_PREFIXES = ["base"]
-PREFIXES = ["run4"]
-CAS_VECTORS = [[2.0, 0.0, 0.0, 0.0]]
+PREFIXES = ["run9"]
+CAS_VECTORS = [None]
 MAX_CHAPTERS = 1000
 MAX_RETRIES = 10
 PARAGRAPH = True
@@ -24,14 +24,14 @@ DRAFT = False
 PROMPT = False
 TRANSFORM = False
 ITERATIVE = True
-MATRIX = False
 LEMMA_BLACKLIST = {}
 SUFFIX = "_transform_book" if TRANSFORM else "_iter_book" if PROMPT or ITERATIVE else "_book"
 
 WORLD_PROMPT = (
-"The main hero character is Dorothy. "
-"The main villain character is the Wizard. "
-"Try to limit the amount of characters in the narrative. "
+"This is a modern fable about prediction technology in the year 2026. "
+"Alice and Dorothy are the two main female characters and should be used consistently. "
+"Other characters can be used only where they cleanly fit within the storyline. "
+"Avoid all nonsensical things and keep the realism very high. "
 )
 
 # Main
@@ -59,8 +59,7 @@ for index in range(len(PREFIXES)):
     writer_params: WriterParams = WriterParams(
         max_chapters = MAX_CHAPTERS,
         lemma_blacklist = LEMMA_BLACKLIST,
-        cas_vector = cas_vector,
-        matrix = MATRIX        
+        cas_vector = cas_vector
     )
 
     # Create the desired narrator

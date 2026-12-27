@@ -73,5 +73,4 @@ class WriterParams:
     top_p: float = 0.1 # minimum fraction of highest probability that is eligible
     paragraph_boost: float = 0.5 # logit boost for start of paragraph token
     temperature: float = 0.1 # small scoring bias to equalize token scoring
-    matrix: bool = False # use prediction matrix for inference
     fix_grammar: bool = False # use a grammar fixer as post processing

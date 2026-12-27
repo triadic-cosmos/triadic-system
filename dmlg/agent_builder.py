@@ -58,11 +58,11 @@ class TrainingBatchBuilder:
                 count += 1
         print(f"Removed sentences = {count}")
         return cleaned
-            
-    def build_curriculum(self, curriculum_list: List[Curriculum], cas_vector_size: int = 0) -> Curriculum:
+    
+    def build_curriculum(self, curriculum_list: List[Curriculum]) -> Curriculum:
         combined_curriculum = Curriculum()
         total_samples: int = 0
-
+        
         for pos, curriculum in enumerate(curriculum_list):
             print(f"Building curriculum {pos + 1} with {len(curriculum.sentences)} sentences")
             chapter_line: int = 0
@@ -70,11 +70,6 @@ class TrainingBatchBuilder:
             chapter_divider: int = self.agent.configuration.chapter_divider
             paragraph_divider: int = self.agent.configuration.paragraph_divider
             context = self.agent.new_context()
-            if cas_vector_size > 0:
-                cas_vector = [0] * cas_vector_size
-                cas_vector[pos] = 1.0
-                print(f"CAS vector : {cas_vector}")
-                context.set_cas_vector(cas_vector)
             
             for sentence in curriculum.sentences:
                 if sentence.starts_chapter():
@@ -133,11 +128,11 @@ class AgentBuilder:
             agent = WriterAgent(environment, name)
         agent.load_embeddings(self.embedding_filename(environment))
         return agent
-        
-    def build_curriculum(self, environment: WriterEnvironment, name: str) -> List[Curriculum]:
+    
+    def list_curriculums(self, environment: WriterEnvironment, name: str) -> List[str]:
         book_folder_filename = self.curriculum_folder_filename(environment, name)
         token_folder_filename = self.curriculum_folder_filename(environment, TOKEN_FOLDER_FILENAME)
-
+        
         # read original book files
         if isdir(book_folder_filename):
             book_files = [f for f in listdir(book_folder_filename) if f.endswith(".txt") and not "_tokens" in f]
@@ -152,77 +147,67 @@ class AgentBuilder:
         if len(book_files) == 0:
             book_files = [f.replace("_tokens", "") for f in listdir(token_folder_filename) if f.endswith(".txt") and "_tokens" in f]   
         print(f"curriculum files = {len(book_files)}")
-
-        curriculum_list = []
-        for curriculum_filename in book_files:
-            preprocessed_filename = join(token_folder_filename, curriculum_filename).replace(".txt","_tokens.txt")
-            curriculum = Curriculum()
-            if Path(preprocessed_filename).is_file():
-                curriculum.read_prepocessed(preprocessed_filename, environment)
-                print(f"Read preprocessed curriculum from {preprocessed_filename}.")
-            else:
-                book_filename = join(book_folder_filename, curriculum_filename)
-                curriculum.read_curriculum(book_filename, environment)
-                curriculum.write_curriculum(preprocessed_filename)
-                print(f"Created curriculum from {curriculum_filename}.")
-            curriculum_list.append(curriculum)
-
-        return curriculum_list
+        return book_files        
+    
+    def get_curriculum(self, environment: WriterEnvironment, name: str, curriculum_name: str) -> Curriculum:
+        book_folder_filename = self.curriculum_folder_filename(environment, name)
+        token_folder_filename = self.curriculum_folder_filename(environment, TOKEN_FOLDER_FILENAME)
+        
+        curriculum = Curriculum()
+        preprocessed_filename = join(token_folder_filename, curriculum_name).replace(".txt","_tokens.txt")        
+        if Path(preprocessed_filename).is_file():
+            curriculum.read_prepocessed(preprocessed_filename, environment)
+            print(f"Read preprocessed curriculum from {preprocessed_filename}.")
+        else:
+            book_filename = join(book_folder_filename, curriculum_name)
+            curriculum.read_curriculum(book_filename, environment)
+            curriculum.write_curriculum(preprocessed_filename)
+            print(f"Created curriculum from {curriculum_name}.")
+        return curriculum
 
     def build_environment(self, configuration: Configuration, prefix: str) -> WriterEnvironment:
         environment = WriterEnvironment(configuration, self.grammar, self.semantic, prefix)
         return environment
     
-    def train_agent(self, environment: WriterEnvironment, curriculum: List[Curriculum], evaluate: bool = False):
-        print("Training agent from curriculum...")
-        
-        agent: WriterAgent = self.load_or_create_agent(environment)
-        
-        training_builder: TrainingBatchBuilder = TrainingBatchBuilder(agent)
-        combined_curriculum: Curriculum = training_builder.build_curriculum(
-            curriculum, self.configuration.get_cas_vector_size())
+    def train_agent_matrix(self, agent: WriterAgent, curriculum: List[Curriculum]):
+        print("Pretraining agent matrix with curriculum...")
 
-        sentences = len(combined_curriculum.sentences)
-        matrix_epochs = environment.configuration.matrix_epochs
-        matrix_epochs -= agent.training.matrix_epochs
-        mlp_epochs = environment.configuration.mlp_epochs_multiplier * sentences
-        mlp_epochs -= agent.training.mlp_epochs
-        print(f"matrix epochs = {matrix_epochs}")
-        print(f"MLP epochs = {mlp_epochs}")
+        training_builder: TrainingBatchBuilder = TrainingBatchBuilder(agent)        
+        combined_curriculum: Curriculum = training_builder.build_curriculum(curriculum)
 
+    def train_agent(self, agent: WriterAgent, curriculum: List[Curriculum]):
+        print("Training agent matrix with curriculum...")
+
+        training_builder: TrainingBatchBuilder = TrainingBatchBuilder(agent)        
+        combined_curriculum: Curriculum = training_builder.build_curriculum(curriculum)
+
+        matrix_epochs = agent.environment.configuration.matrix_epochs
         if matrix_epochs > 0:
-            print("\n>>>>> Matrix Training <<<<<")
+            print(f"Matrix epochs = {matrix_epochs}")            
             agent.train_matrix(combined_curriculum, matrix_epochs)
-            agent.save(self.model_filename(environment))
-            
+ 
+        mlp_epochs = agent.environment.configuration.mlp_epochs
         if mlp_epochs > 0:
-            print("\n>>>>> MLP Training <<<<<")
-            agent.train_mlp(combined_curriculum, mlp_epochs)        
-            agent.save(self.model_filename(environment))
-            agent.show()
-            if evaluate:
-                agent.evaluate_curriculum(combined_curriculum, True)
-    
-    def optimize_agent(self, environment: WriterEnvironment, curriculum: List[Curriculum], max_epochs: int = 0):
-        print("Optimizing agent from curriculum...")
+            print(f"MLP epochs = {mlp_epochs}")
+            agent.train_mlp(combined_curriculum, mlp_epochs)
+        
+        agent.save(self.model_filename(agent.environment))
 
-        agent: WriterAgent = self.load_or_create_agent(environment)
-        agent.save_embeddings(self.embedding_filename(environment) + BACKUP_EXTENSION)
+    def optimize_agent(self, agent: WriterAgent, curriculum: List[Curriculum], max_epochs: int = 0):
+        print("Optimizing agent with curriculum...")
+
+        agent.save_embeddings(self.embedding_filename(agent.environment) + BACKUP_EXTENSION)
 
         training_builder: TrainingBatchBuilder = TrainingBatchBuilder(agent)
-        combined_curriculum: Curriculum = training_builder.build_curriculum(
-            curriculum, self.configuration.get_cas_vector_size())
+        combined_curriculum: Curriculum = training_builder.build_curriculum(curriculum)
 
         agent.optimize_embeddings(combined_curriculum)
-        agent.save_embeddings(self.embedding_filename(environment))
+        agent.save_embeddings(self.embedding_filename(agent.environment))
 
-    def evaluate_agent(self, environment: WriterEnvironment, curriculum: List[Curriculum], verbose: bool = False):
-        print("Evaluating agent from curriculum...")
-
-        agent: WriterAgent = self.load_or_create_agent(environment)
+    def evaluate_agent(self, agent: WriterAgent, curriculum: List[Curriculum], verbose: bool = False):
+        print("Evaluating agent with curriculum...")
         
         training_builder: TrainingBatchBuilder = TrainingBatchBuilder(agent)
-        combined_curriculum: Curriculum = training_builder.build_curriculum(
-            curriculum, self.configuration.get_cas_vector_size())        
+        combined_curriculum: Curriculum = training_builder.build_curriculum(curriculum)
         
         agent.evaluate_curriculum(combined_curriculum, verbose)

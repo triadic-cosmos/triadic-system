@@ -78,25 +78,35 @@ class WriterAgent:
     # ------------------------------------------------------------
     # Learning and curriculum training
     # ------------------------------------------------------------
-                
+    
     def train_matrix(self, curriculum: Curriculum, epochs: int):
-        # Train all curriculum sentences in order
+        # Add a new matrix predictor to train with curriculum
+        self.glp_network.add_matrix_predictor()
+        
         for epoch in range(1, epochs + 1):
+            # Train all curriculum sentences in order        
             for sentence in curriculum.sentences:
-                self.glp_network.learn_sentence_matrix(sentence.sample)
+                self.glp_network.learn_sentence(sentence.sample)
             print(f"matrix epoch {epoch}")
 
         self.training.matrix_epochs += epochs
 
-    def train_mlp(self, curriculum: Curriculum, random_epochs: int):
-        # Train sentences using random order
-        for epoch in range(1, random_epochs + 1):
-            sentence: CurriculumSentence = curriculum.get_random_sentence(self.rng)
-            self.glp_network.learn_sentence_mlp(sentence.sample)                
-            if epoch % self.configuration.show_epochs_step == 0:
-                print(epoch)
+    def train_mlp(self, curriculum: Curriculum, epochs: int):
+        # Add a new neural predictor to train with curriculum
+        self.glp_network.add_neural_predictor()
 
-        self.training.mlp_epochs += random_epochs
+        count = 0
+        for epoch in range(1, epochs + 1):
+            # Train all curriculum sentences in random order
+            sentences = curriculum.sentences.copy()
+            random.shuffle(sentences)
+            for sentence in sentences:
+                self.glp_network.learn_sentence(sentence.sample)
+                count += 1
+                if count % self.configuration.show_epochs_step == 0:
+                    print(f"{epoch}:{count}")
+       
+        self.training.mlp_epochs += count
     
     # ------------------------------------------------------------
     # Optimize embeddings with curriculum
@@ -233,8 +243,9 @@ class WriterAgent:
 
     def show(self, full = False):
         print(f"\n=== Statistics ===")
-        self.training.show()        
-        print(f"matrix = {self.configuration.generator_token_input_size()} x {self.configuration.token_embedding_dimension}")
+        print(f"predictors = {len(self.glp_network.predictors)}")
+        print(f"predictor matrix = {self.configuration.generator_token_input_size()} x {self.configuration.token_embedding_dimension}")
+        self.training.show()
         print(f"page structure = {self.configuration.get_previous_token_classification()}")
         print(f"page count = {len(self.glp_network.page_list)}")
         

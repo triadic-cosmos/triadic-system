@@ -11,7 +11,8 @@ import torch.nn.functional as F
 from .config import Configuration
 from .writer_story import WriterParams
 from .context import ModelInput, InputEncoder
-from .basic_neural import BasicNeuralNetwork
+from .matrix_predictor import MatrixPredictor
+from .neural_predictor import NeuralPredictor
 from .training import TrainingSampleSentence
 from .tokens import (
     Token,
@@ -41,32 +42,17 @@ class GlpNetwork:
     configuration: Configuration
     encoder: InputEncoder = field(init=False)
 
-    glp_network: BasicNeuralNetwork = field(init=False)
+    predictors: List = field(default_factory=list) 
 
     lemma_embedding_dict: LemmaEmbeddingDictionary = field(init=False)
 
     page_list: List[TokenPage] = field(default_factory=list)
     pages: dict = field(default_factory=dict)
-
+    
     def __post_init__(self):
         self.encoder = InputEncoder()
         self.lemma_embedding_dict = self.create_lemma_embedding_dictionary()
-
-        input_size = self.configuration.generator_token_input_size()
-        output_size = self.configuration.token_embedding_dimension
-
-        # MLP network
-        self.glp_network = BasicNeuralNetwork(
-            input_size,
-            self.configuration.first_hidden_size,
-            self.configuration.other_hidden_size,
-            output_size
-        )
-
-        # Predictor matrix
-        self.predictor_matrix = torch.empty(output_size, input_size)
-        torch.nn.init.normal_(self.predictor_matrix, mean=0.0, std=0.01)
-
+        
     # ------------------------------------------------------------
     # Token conversion
     # ------------------------------------------------------------
@@ -152,139 +138,20 @@ class GlpNetwork:
         return LemmaEmbeddingDictionary(self.configuration.token_embedding_dimension)
     
     # ------------------------------------------------------------
-    # Model merging
-    # ------------------------------------------------------------
-
-    @staticmethod
-    def merge_predictor_matrices(
-        matrices: list[torch.Tensor],
-        weights: list[float]
-    ) -> torch.Tensor:
-
-        if len(matrices) < 2:
-            raise ValueError("At least two matrices are needed")
-
-        if len(matrices) != len(weights):
-            raise ValueError(
-                "Number of matrices and weights must match"
-            )
-
-        total = sum(weights)
-
-        if total == 0:
-            raise ValueError("Weights sum to zero")
-
-        # normalize
-        weights = [w / total for w in weights]
-
-        shape = matrices[0].shape
-
-        for m in matrices[1:]:
-            if m.shape != shape:
-                raise ValueError(
-                    "All predictor matrices must have equal shape"
-                )
-
-        merged = torch.zeros_like(matrices[0])
-
-        for w, m in zip(weights, matrices):
-            merged += w * m
-
-        return merged
-
-    @staticmethod
-    def merge_networks(
-        configuration: Configuration,
-        networks: list["GlpNetwork"],
-        weights: list[float]
-    ) -> "GlpNetwork":
-        merged: GlpNetwork = GlpNetwork(configuration)
-
-        # Merge predictor matrices
-        matrices = [network.predictor_matrix for network in networks]
-        merged.predictor_matrix = GlpNetwork.merge_predictor_matrices(matrices, weights)
-            
-        # Merge neural networks
-        neural = [network.glp_network for network in networks]
-        merged.glp_network = NeuralNetwork.merge(neural, weights)
-
-        # Merge pages
-        for network in networks:
-            for page in network.page_list:
-                for input_token in page.input_tokens:
-                    for output_token in page.output_tokens:
-                        merged.add_to_page(output_token, input_token)
-                        
-        return merged
-
-    # ------------------------------------------------------------
-    # Learning
+    # Predictors
     # ------------------------------------------------------------
     
-    def learn_sentence_matrix(self, sample: TrainingSampleSentence):
-        # Configuration
-        learning_rate = self.configuration.matrix_learning_rate
-        decay = self.configuration.matrix_decay
+    def add_matrix_predictor(self):
+        predictor = MatrixPredictor(self.configuration, self.encoder)
+        self.predictors.append(predictor)
+    
+    def add_neural_predictor(self):
+        predictor = NeuralPredictor(self.configuration, self.encoder)
+        self.predictors.append(predictor)
         
-        # Initialize model input
-        model_input = sample.model_input.copy()
-        model_input.window.start_sentence()
-        
-        # Update prediction matrix
-        with torch.no_grad():
-            for target in sample.target_tokens:
-                # Input vector
-                encoded_input = self.encoder.encode_token(model_input)
-                model_input.window.add_target_token(target)                
-                input_vec = torch.tensor([encoded_input], dtype=torch.float32)
-
-                # Output vectors
-                embedding = self.lemma_embedding_dict.get_embedding(target).embedding
-                output_vec = torch.tensor([embedding], dtype=torch.float32)
-                                    
-                # Calculate delta
-                delta_matrix = (
-                    learning_rate *
-                    torch.outer(output_vec.squeeze(), input_vec.squeeze())
-                )
-
-                # Update matrix
-                self.predictor_matrix = delta_matrix + self.predictor_matrix * decay
-
-            self.predictor_matrix = self.predictor_matrix.detach()
-
-    def learn_sentence_mlp(self, sample: TrainingSampleSentence):
-        # Initialize model input
-        model_input = sample.model_input.copy()
-        model_input.window.start_sentence()
-        
-        # Initialize inputs and targets
-        mlp_inputs = []
-        mlp_targets = []
-
-        # Build inputs and outputs from target tokens
-        for target in sample.target_tokens:
-            input_vec = self.encoder.encode_token(model_input)
-            page: TokenPage = self.pages.get(model_input.window.previous_key(), self.page_list[0])            
-            mlp_target = self.lemma_embedding_dict.get_embedding(target).embedding
-            model_input.window.add_target_token(target)
-                            
-            # Add input and target
-            mlp_inputs.append(input_vec) 
-            mlp_targets.append(mlp_target)
-        
-        # Train MLP network
-        mlp_input = torch.tensor(mlp_inputs, dtype=torch.float32)
-        mlp_target = torch.tensor(mlp_targets, dtype=torch.float32)
-        mlp_target = F.normalize(mlp_target, dim = 1)        
-        mlp_pred = self.glp_network(mlp_input)
-        mlp_pred = torch.clamp(mlp_pred, -10, 10)
-        mlp_pred = F.normalize(mlp_pred, dim = 1)
-        loss = 1.0 - F.cosine_similarity(mlp_pred, mlp_target).mean()
-        self.glp_network.opt.zero_grad()
-        loss.backward()
-        self.glp_network.opt.step()
-
+    def learn_sentence(self, sample: TrainingSampleSentence):
+        self.predictors[-1].learn_sentence(self.lemma_embedding_dict, sample)
+    
     # ------------------------------------------------------------
     # Get target embeddings for training samples
     # ------------------------------------------------------------
@@ -292,6 +159,7 @@ class GlpNetwork:
     def get_target_embeddings(self, sample: TrainingSampleSentence) -> List[List[float]]:
         target_embeddings = []        
         model_input = sample.model_input.copy()
+        cas_vector = model_input.window.cas_vector        
         model_input.window.start_sentence()
         
         for target in sample.target_tokens:
@@ -299,15 +167,12 @@ class GlpNetwork:
             page: TokenPage = self.pages.get(model_input.window.previous_key(), self.page_list[0])
 
             # Skip a fully deterministic choice
-            if len(page.output_tokens) > 1:	
-               # Infer to get target embedding
-               with torch.no_grad():
-                    encoded_input = self.encoder.encode_token(model_input)                    
-                    mlp_input = torch.tensor([encoded_input], dtype=torch.float32)
-                    mlp_pred = self.glp_network(mlp_input).squeeze(0)
-                    mlp_pred = normalize(mlp_pred)
-                    target_embedding = mlp_pred.tolist()
-            
+            if len(page.output_tokens) > 1:
+                # Infer to get target embedding                
+                encoded_input = self.encoder.encode_token(model_input)                
+                prediction = self.propose_cas(encoded_input, cas_vector)
+                target_embedding = prediction.tolist()
+                    
             model_input.window.add_target_token(target)
             target_embeddings.append(target_embedding)
         
@@ -320,11 +185,9 @@ class GlpNetwork:
     def evaluate(self, sample: TrainingSampleSentence) -> List[Evaluation]:
         evaluations = []
         model_input = sample.model_input.copy()
+        cas_vector = model_input.window.cas_vector
         model_input.window.start_sentence()
-        cas_size = self.configuration.get_cas_vector_size()
-        if  cas_size > 0:
-            model_input.window.set_cas_vector([1.0] * cas_size)                                              
-                                               
+                        
         for target in sample.target_tokens:
             # Encode input and advance context
             page: TokenPage = self.pages.get(model_input.window.previous_key(), self.page_list[0])
@@ -344,10 +207,7 @@ class GlpNetwork:
                 continue
             
             # Infer proposal
-            with torch.no_grad():
-                mlp_input = torch.tensor([encoded_input], dtype=torch.float32)
-                mlp_pred = self.glp_network(mlp_input).squeeze(0)
-                mlp_pred = normalize(mlp_pred)
+            prediction = self.propose_cas(encoded_input, cas_vector)
 
             # Score all output tokens
             mlp_logits: List[float] = []
@@ -356,7 +216,7 @@ class GlpNetwork:
             # Check all possible output tokens for page
             for tok in filtered_candidates:
                 norm: Tensor = self.lemma_embedding_dict.get_normalized(tok)
-                mlp_logit = torch.dot(mlp_pred, norm)
+                mlp_logit = torch.dot(prediction, norm)
                 
                 if tok == target:
                     # target candidate logits
@@ -379,11 +239,34 @@ class GlpNetwork:
                     target, len(filtered_candidates), 0, 1))
                  
         return evaluations
-        
+
     # ------------------------------------------------------------
     # Inference
     # ------------------------------------------------------------
 
+    def propose_cas(self, encoded_input, cas_vector) -> Tensor:
+        input_vec = torch.tensor([encoded_input], dtype=torch.float32)
+        
+        prediction = torch.zeros(
+            self.configuration.token_embedding_dimension,
+            dtype=input_vec.dtype, device=input_vec.device)
+ 
+        with torch.no_grad():
+            if cas_vector:
+                cas_len = len(cas_vector)
+                pred_len = len(self.predictors) 
+                if cas_len != pred_len:
+                    raise Exception(f"CAS vector length {cas_len} does not match {pred_len} predictors") 
+     
+                for i, cas_value in enumerate(cas_vector):
+                    predictor = self.predictors[i]
+                    prediction += normalize(predictor.propose(input_vec)) * cas_value
+            else:
+                for predictor in self.predictors:
+                    prediction += normalize(predictor.propose(input_vec))
+                                        
+        return normalize(prediction)
+        
     def propose(self, params: WriterParams, model_input: ModelInput):
         # Deterministic end of line after end punctuation
         if model_input.window.last_token().is_end_punctuation():
@@ -391,15 +274,9 @@ class GlpNetwork:
         
         min_tokens = params.min_words
         
-        # Infer proposal 
-        with torch.no_grad():
-            input_vec = self.encoder.encode_token(model_input)
-            input_vec = torch.tensor([input_vec], dtype=torch.float32)
-            if params.matrix:
-                prediction = self.predictor_matrix @ input_vec.squeeze()
-            else:
-                prediction = self.glp_network(input_vec).squeeze(0)            
-            prediction = normalize(prediction)
+        # Infer proposal
+        encoded_input = self.encoder.encode_token(model_input)
+        prediction = self.propose_cas(encoded_input, model_input.window.cas_vector)
 
         # Find all eligible candidates
         page: TokenPage = self.pages.get(model_input.window.previous_key(), self.page_list[0])        

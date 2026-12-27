@@ -131,12 +131,12 @@ class TriadicNarratorParams:
     max_transition_sentences: int = 15
     min_paragraphs: int = 5
     min_paragraph_sentences: int = 5
-    max_paragraph_sentences: int = 30
+    max_paragraph_sentences: int = 20
     paragraph_sliding_window: int = 50
     max_chapter_lines: int = 100
     min_score: int = 85
-    min_draft_score: int = 70
-    min_transition_score: int = 90
+    min_draft_score: int = 75
+    min_transition_score: int = 95
     evaluations: int = 2
     max_retries: int = 10
     max_lines: int = 40
@@ -709,14 +709,13 @@ class TriadicTransformNarrator:
         
         # Create configuration for a small temporary agent
         configuration: Configuration = Configuration(self.model)
-        configuration.first_hidden_size = 96
-        configuration.other_hidden_size = 96
-        configuration.token_embedding_dimension = 8
-        configuration.token_embedding_amount = 1
+        configuration.hidden_size = 96
+        configuration.token_embedding_dimension = 48
+        configuration.context_embedding_dimension = 12
         configuration.lemma_history = 16
         configuration.grammar_history = 16
         configuration.matrix_epochs = 0
-        configuration.mlp_multiplier = 50
+        configuration.mlp_epochs = 50
 
         # Build curriculum for chapters
         builder: AgentBuilder = AgentBuilder(configuration)
@@ -749,10 +748,7 @@ class TriadicTransformNarrator:
             print(f"sentences = {sentences}")
 
             # Train agent
-            matrix_epochs = configuration.matrix_epochs
-            print(f"Training matrix for {matrix_epochs} epochs")            
-            agent.train_matrix(combined, matrix_epochs)
-            mlp_epochs = configuration.mlp_multiplier * sentences
+            mlp_epochs = configuration.mlp_epochs
             print(f"Training MLP for {mlp_epochs} epochs")
             agent.train_mlp(combined, mlp_epochs)
             agent.evaluate_curriculum(combined)

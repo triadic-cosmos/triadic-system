@@ -5,42 +5,37 @@ import torch.nn.functional as F
 
 # Main MLP
 class NeuralNetwork(nn.Module):
-    def __init__(self, input_size, first_hidden_size, other_hidden_size, output_size):
+    def __init__(self, input_size, hidden_size, output_size):
         super().__init__()
         self.input_size = input_size
-        self.first_hidden_size = first_hidden_size
-        self.other_hidden_size = other_hidden_size
+        self.first_hidden_size = hidden_size
+        self.other_hidden_size = hidden_size
         self.output_size = output_size
 
-        self.fc1 = nn.Linear(input_size, first_hidden_size)
-        self.fc2 = nn.Linear(first_hidden_size, other_hidden_size)
-        self.fc3 = nn.Linear(other_hidden_size, other_hidden_size)
-        self.fc4 = nn.Linear(other_hidden_size, other_hidden_size)
-        self.fc5 = nn.Linear(other_hidden_size, output_size)
+        self.fc1 = nn.Linear(input_size, self.first_hidden_size)
+        self.fc2 = nn.Linear(self.first_hidden_size, self.other_hidden_size)
+        self.fc3 = nn.Linear(self.other_hidden_size, self.other_hidden_size)
+        self.fc4 = nn.Linear(self.other_hidden_size, self.other_hidden_size)
+        self.fc5 = nn.Linear(self.other_hidden_size, output_size)
 
-        self.fc_gate = nn.Linear(other_hidden_size, other_hidden_size)
+        self.fc_gate = nn.Linear(self.other_hidden_size, self.other_hidden_size)
 
         self.opt = torch.optim.Adam(self.parameters(), lr=1e-3)
-        
+
     # r-skip + r-gate hybrid forward
     def forward(self, x):
         # initial projection
-        h = F.silu(self.fc1(x))
-        h = F.silu(self.fc2(h))
+        h = F.silu(self.fc2(F.silu(self.fc1(x))))
 
         # R-gate + R-skip block
-        for _ in range(3):
-            # gate ∈ (0,1)
-            g = torch.sigmoid(self.fc_gate(h))
-            # recursive update
-            u = F.silu(self.fc3(h))
-            # gated residual: h ← h + g·(u−h)
-            h = h + g * (u - h)
+        u = F.silu(self.fc3(h))
+        # gate ∈ (0,1)
+        g = torch.sigmoid(self.fc_gate(h))
+        # gated residual: h ← h + g·(u−h)
+        h = h + g * (u - h)
 
         # extra residual refinement
-        h4 = F.silu(self.fc4(h))
-        h = h + h4
-
+        h = h + F.silu(self.fc4(h))
         return self.fc5(h)
 
     # ------------------------------------------------------------
@@ -64,8 +59,7 @@ class NeuralNetwork(nn.Module):
         # create new model
         new_model = NeuralNetwork(
             input_size=self.input_size,
-            first_hidden_size=new_hidden_size,
-            other_hidden_size=new_hidden_size,
+            hidden_size=new_hidden_size,
             output_size=self.output_size
         )
 
@@ -151,16 +145,15 @@ class NeuralNetwork(nn.Module):
         # new model with smaller hidden size
         new_model = NeuralNetwork(
             input_size=self.input_size,
-            first_hidden_size=new_hidden_size,
-            other_hidden_size=new_hidden_size,
+            hidden_size=new_hidden_size,
             output_size=self.output_size
         )
 
         # helper: project big layer to smaller layer
         def project_linear(old_layer, new_layer, old_in, old_out, new_in, new_out):
             """
-            Neem de 'core' S-dimensies uit de grote matrix.
-            We gebruiken gewoon de eerste new_out x new_in blok.
+            Take the 'core' S-dimensions from the large matrix.
+            Use the first new_out x new_in block.
             """
             W_old = old_layer.weight.data
             b_old = old_layer.bias.data
@@ -257,7 +250,6 @@ class NeuralNetwork(nn.Module):
 
         merged = NeuralNetwork(
             first.input_size,
-            first.first_hidden_size,
             first.other_hidden_size,
             first.output_size
         )

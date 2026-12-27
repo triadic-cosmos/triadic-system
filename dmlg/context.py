@@ -178,11 +178,9 @@ class InputEncoder:
         history_embedding = model_input.window.get_token_history_embedding()
         sentence_embedding = model_input.window.get_sentence_memory_embedding()
         line_position = model_input.line_position
-        cas_vector = model_input.window.cas_vector
-
+        
         return (
             history_embedding
             + sentence_embedding
             + line_position
-            + cas_vector
         )
