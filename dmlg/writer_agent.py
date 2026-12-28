@@ -79,6 +79,14 @@ class WriterAgent:
     # Learning and curriculum training
     # ------------------------------------------------------------
     
+    def add_agent(self, agent: "WriterAgent"):
+        self.glp_network.predictors.extend(agent.glp_network.predictors)
+        for previous, page in agent.glp_network.pages.items():
+            for output in page.output_tokens:
+                self.glp_network.add_to_page(output, previous)
+        print(f"predictors = {len(self.glp_network.predictors)}")
+        print(f"pages = {len(self.glp_network.pages)}")
+    
     def train_matrix(self, curriculum: Curriculum, epochs: int):
         # Add a new matrix predictor to train with curriculum
         self.glp_network.add_matrix_predictor()

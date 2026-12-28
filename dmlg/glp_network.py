@@ -226,7 +226,7 @@ class GlpNetwork:
                     mlp_logits.append(mlp_logit)
 
             # Create evaluation
-            if mlp_logits:
+            if target_logit and mlp_logits:
                 mlp_logits.sort(reverse=True)
                 mlp_distance = target_logit - mlp_logits[0]
                 mlp_rank = rank(mlp_logits, target_logit)
@@ -245,13 +245,17 @@ class GlpNetwork:
     # ------------------------------------------------------------
 
     def propose_cas(self, encoded_input, cas_vector) -> Tensor:
-        input_vec = torch.tensor([encoded_input], dtype=torch.float32)
-        
-        prediction = torch.zeros(
-            self.configuration.token_embedding_dimension,
-            dtype=input_vec.dtype, device=input_vec.device)
- 
-        with torch.no_grad():
+        with torch.no_grad():        
+            input_vec = torch.tensor([encoded_input], dtype=torch.float32)
+
+            # Ignore CAS with only a single predictor
+            if len(self.predictors) == 1:
+                return normalize(self.predictors[0].propose(input_vec))
+
+            prediction = torch.zeros(
+                self.configuration.token_embedding_dimension,
+                dtype=input_vec.dtype, device=input_vec.device)
+     
             if cas_vector:
                 cas_len = len(cas_vector)
                 pred_len = len(self.predictors) 
@@ -264,8 +268,8 @@ class GlpNetwork:
             else:
                 for predictor in self.predictors:
                     prediction += normalize(predictor.propose(input_vec))
-                                        
-        return normalize(prediction)
+                                            
+            return normalize(prediction)
         
     def propose(self, params: WriterParams, model_input: ModelInput):
         # Deterministic end of line after end punctuation

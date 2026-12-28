@@ -4,7 +4,7 @@ from dmlg import WriterParams
 
 import time
 
-MODEL = "oz"
+MODEL = "ensemble"
 PREFIX = "base"
 MAX_LINES = 5000
 MAX_CHAPTERS = 100

@@ -13,9 +13,9 @@ class Configuration:
     # ------------------------------------------------------------
     # GLP model parameters
     # ------------------------------------------------------------
-    hidden_size: int = 256
-    token_embedding_dimension: int = 64
-    context_embedding_dimension: int = 8
+    hidden_size: int = 384
+    token_embedding_dimension: int = 16
+    context_embedding_dimension: int = 16
     
     # ------------------------------------------------------------
     # Context parameters
@@ -23,22 +23,22 @@ class Configuration:
     position_divider = 30
     chapter_divider = 100
     paragraph_divider = 30
-    lemma_history: int = 256
-    grammar_history: int = 256
-    previous_tokens: int = 4
+    lemma_history: int = 128
+    grammar_history: int = 128
+    previous_tokens: int = 3
 
     # ------------------------------------------------------------
     # Curriculum parameters
     # ------------------------------------------------------------
     no_roundtrip: bool = True
     cleanup_curriculum: bool = True
-    max_sentences: int = 100000
+    max_sentences: int = 1000000
     min_sentence_length: int = 10
 
     # ------------------------------------------------------------
     # Training parameters
     # ------------------------------------------------------------
-    matrix_epochs = 1
+    matrix_epochs = 0
     mlp_epochs = 5
     show_epochs_step: int = 1000
     matrix_decay: float = 0.99999
