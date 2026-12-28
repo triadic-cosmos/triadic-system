@@ -54,4 +54,4 @@ class MatrixPredictor:
                 # Update matrix
                 self.predictor_matrix = delta_matrix + self.predictor_matrix * decay
 
-            self.matrix_predictors = self.predictor_matrix.detach()
+            self.predictor_matrix = self.predictor_matrix.detach()
