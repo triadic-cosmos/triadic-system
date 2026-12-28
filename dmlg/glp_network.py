@@ -263,8 +263,9 @@ class GlpNetwork:
                     raise Exception(f"CAS vector length {cas_len} does not match {pred_len} predictors") 
      
                 for i, cas_value in enumerate(cas_vector):
-                    predictor = self.predictors[i]
-                    prediction += normalize(predictor.propose(input_vec)) * cas_value
+                    if cas_value != 0:
+                        predictor = self.predictors[i]
+                        prediction += normalize(predictor.propose(input_vec)) * cas_value
             else:
                 for predictor in self.predictors:
                     prediction += normalize(predictor.propose(input_vec))
