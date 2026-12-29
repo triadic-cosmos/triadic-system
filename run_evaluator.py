@@ -2,13 +2,13 @@
 from engine.triadic_llm import TriadicLLM
 from engine.triadic_evaluator import TriadicEvaluator
 
-from dmlg import DATA_FOLDER
+from dmlg import FULL_SYSTEM_FOLDER
 
 import time
 
-DATASET_NAME = "oz"
+DATASET_NAME = "mix"
 BOOK_PREFIX = "run1"
-DATASET_FOLDER = DATA_FOLDER + DATASET_NAME + "/"
+DATASET_FOLDER = FULL_SYSTEM_FOLDER + DATASET_NAME + "/"
 BOOK_FILENAME = DATASET_FOLDER + "output/" + BOOK_PREFIX + "_output.txt"
 EVALUATION_FILENAME = DATASET_FOLDER + "evaluation/" + BOOK_PREFIX + "_evaluation.txt"
 

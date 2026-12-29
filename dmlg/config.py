@@ -38,8 +38,8 @@ class Configuration:
     # ------------------------------------------------------------
     # Training parameters
     # ------------------------------------------------------------
-    matrix_epochs = 0
-    mlp_epochs = 5
+    matrix_epochs = 1
+    mlp_epochs = 0
     show_epochs_step: int = 1000
     matrix_decay: float = 0.99999
     matrix_learning_rate: float = 0.001

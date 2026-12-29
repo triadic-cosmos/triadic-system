@@ -2,12 +2,12 @@
 from engine.triadic_llm import TriadicLLM
 from engine.triadic_titler import TriadicTitler
 
-from dmlg import DATA_FOLDER
+from dmlg import FULL_SYSTEM_FOLDER
 
 DATASET_NAME = "alice"
 BOOK_PREFIX = "run1"
 EXTRA = "_iter"
-BOOK_FILENAME = DATA_FOLDER + DATASET_NAME + "/narrator/" + BOOK_PREFIX + EXTRA + "_book.txt"
+BOOK_FILENAME = FULL_SYSTEM_FOLDER + DATASET_NAME + "/narrator/" + BOOK_PREFIX + EXTRA + "_book.txt"
 TITLES = 5
 
 # Main

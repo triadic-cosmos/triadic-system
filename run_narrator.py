@@ -9,7 +9,7 @@ from engine.triadic_narrator import (
 from engine.triadic_writer import TriadicWriter
 from engine.triadic_llm import TriadicLLM
 
-from dmlg import WriterParams, DATA_FOLDER
+from dmlg import WriterParams, FULL_SYSTEM_FOLDER
 
 # Parameters
 MODELS = ["mix"]
@@ -19,14 +19,16 @@ CAS_VECTORS = [None]
 MAX_CHAPTERS = 1000
 MAX_RETRIES = 10
 PARAGRAPH = True
-DRAFT = False
 PROMPT = False
 ITERATIVE = True
+DRAFT = False
 LEMMA_BLACKLIST = {}
-SUFFIX = "_transform_book" if TRANSFORM else "_iter_book" if PROMPT or ITERATIVE else "_book"
+SUFFIX = "_paragraph_book" if PARAGRAPH else \
+         "_prompt_book" if PROMPT else \
+         "_iter_book" if ITERATIVE else "_book"
 
 WORLD_PROMPT = (
-"This is a modern fable about prediction technology in the year 2026. "
+"This is a modern fable about advanced biological prediction technology. "
 "Alice and Dorothy are the two main female characters and should be used consistently. "
 "Other characters can be used only where they cleanly fit within the storyline. "
 "Avoid all nonsensical things and keep the realism very high. "
@@ -40,10 +42,10 @@ for index in range(len(PREFIXES)):
     model_prefix = MODEL_PREFIXES[index]        
     prefix = PREFIXES[index]
     cas_vector = CAS_VECTORS[index] # put to None if no CAS
-    dataset_folder = DATA_FOLDER + model
+    dataset_folder = FULL_SYSTEM_FOLDER + model
     print(f"Processing book with prefix {prefix} and CAS {cas_vector}...")
 
-    if not TRANSFORM and (PROMPT or ITERATIVE or PARAGRAPH):
+    if PROMPT or PARAGRAPH or ITERATIVE:
         writer: TriadicWriter = TriadicWriter(model, model_prefix)
 
     params: TriadicNarratorParams = TriadicNarratorParams(

@@ -18,6 +18,7 @@ from .training import TrainingSampleSentence
 
 DATA_FOLDER: str = "../triadic-data/toy-system/"
 SYSTEM_FOLDER: str = "toy-system-v14/"
+FULL_SYSTEM_FOLDER: str = DATA_FOLDER + SYSTEM_FOLDER
 DATASETS_FOLDER: str = "datasets/"
 BOOK_FOLDER: str = "book"
 TOKEN_FOLDER: str = "token"
