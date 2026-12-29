@@ -12,52 +12,50 @@ from dmlg import (
     Configuration
 )
 
-BOOK_FOLDER = "book"
-
 @dataclass
 class TriadicTrainer:
-    def train(self, name: str, prefix: str):
+    def train(self, name: str, prefix: str, dataset: dict):
         print("Reading curriculums...")
         configuration = Configuration(name)
         builder = AgentBuilder(configuration)
         environment = builder.build_environment(configuration, prefix)
-        curriculums: List[str] = builder.list_curriculums(environment, BOOK_FOLDER)
         agent: WriterAgent = builder.load_or_create_agent(environment)
 
         # Train curriculums one by one
-        for curriculum_name in curriculums:
-            print(f"\n===== Training curriculum {curriculum_name} =====")            
-            curriculum = builder.get_curriculum(environment, BOOK_FOLDER, curriculum_name)
-            builder.train_agent(agent, [curriculum])
+        for dataset_name, curriculums in dataset.items():
+            for curriculum_name in curriculums:
+                print(f"\n===== Training curriculum {curriculum_name} =====")            
+                curriculum = builder.get_curriculum(environment, dataset_name, curriculum_name)
+                builder.train_agent(agent, [curriculum])
 
-    def optimize(self, name:str, prefix: str):
+    def optimize(self, name:str, prefix: str, dataset: dict):
         print("Reading curriculum...")       
         configuration = Configuration(name)        
         builder = AgentBuilder(configuration)
         environment = builder.build_environment(configuration, prefix)
-        curriculums: List[str] = builder.list_curriculums(environment, BOOK_FOLDER)
         agent: WriterAgent = builder.load_or_create_agent(environment)
 
-        print("Optimizing agent...")
         # Optimize curriculums one by one
-        for curriculum_name in curriculums:
-            print(f"\n===== Optimize curriculum {curriculum_name} =====")            
-            curriculum = builder.get_curriculum(environment, BOOK_FOLDER, curriculum_name)
-            builder.optimize_agent(agent, [curriculum])
+        print("Optimizing agent...")        
+        for dataset_name, curriculums in dataset.items():
+            for curriculum_name in curriculums:
+                print(f"\n===== Optimize curriculum {curriculum_name} =====")            
+                curriculum = builder.get_curriculum(environment, dataset_name, curriculum_name)
+                builder.optimize_agent(agent, [curriculum])
 
-    def evaluate(self, name: str, prefix: str, verbose: bool = False):
+    def evaluate(self, name: str, prefix: str, dataset: dict, verbose: bool = False):
         print("Reading curriculum...")        
         configuration = Configuration(name)
         builder = AgentBuilder(configuration)
         environment = builder.build_environment(configuration, prefix)
-        curriculums: List[str] = builder.list_curriculums(environment, BOOK_FOLDER)
         agent: WriterAgent = builder.load_or_create_agent(environment)
 
-        # Train curriculums one by one
-        for curriculum_name in curriculums:
-            print(f"\n===== Evaluating curriculum {curriculum_name} =====")            
-            curriculum = builder.get_curriculum(environment, BOOK_FOLDER, curriculum_name)
-            builder.evaluate_agent(agent, [curriculum], verbose)
+        # Evaluate curriculums one by one
+        for dataset_name, curriculums in dataset.items():
+            for curriculum_name in curriculums:
+                print(f"\n===== Evaluating curriculum {curriculum_name} =====")            
+                curriculum = builder.get_curriculum(environment, dataset_name, curriculum_name)
+                builder.evaluate_agent(agent, [curriculum], verbose)
 
     def combine(self, name: str, prefix: str, models: List[str]):
         print("Combining agents...")

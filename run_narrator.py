@@ -4,7 +4,6 @@ from engine.triadic_narrator import (
     TriadicIterativeNarrator,
     TriadicPromptNarrator,
     TriadicParagraphNarrator,
-    TriadicTransformNarrator,
     TriadicNarratorParams
 )
 from engine.triadic_writer import TriadicWriter
@@ -15,14 +14,13 @@ from dmlg import WriterParams, DATA_FOLDER
 # Parameters
 MODELS = ["mix"]
 MODEL_PREFIXES = ["base"]
-PREFIXES = ["run9"]
+PREFIXES = ["run1"]
 CAS_VECTORS = [None]
 MAX_CHAPTERS = 1000
 MAX_RETRIES = 10
 PARAGRAPH = True
 DRAFT = False
 PROMPT = False
-TRANSFORM = False
 ITERATIVE = True
 LEMMA_BLACKLIST = {}
 SUFFIX = "_transform_book" if TRANSFORM else "_iter_book" if PROMPT or ITERATIVE else "_book"
@@ -62,13 +60,10 @@ for index in range(len(PREFIXES)):
         cas_vector = cas_vector
     )
 
-    # Create the desired narrator
+    # Create the desired narrator variant
     if PARAGRAPH:
         narrator: TriadicParagraphNarrator = TriadicParagraphNarrator(
             llm, writer, params, writer_params)
-    elif TRANSFORM:
-        narrator: TriadicTransformNarrator = TriadicTransformNarrator(
-            llm, model, params, writer_params)
     elif PROMPT:
         narrator: TriadicPromptNarrator = TriadicPromptNarrator(
             llm, writer, params, writer_params)

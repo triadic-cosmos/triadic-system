@@ -488,6 +488,10 @@ class WriterAgent:
             self.update_context(ctx, sentence)
             chapter_lines += 1
             paragraph_lines += 1
+            
+            # Maximum number of lines is reached for paragraph
+            if paragraph_lines >= params.max_lines_paragraph:
+                break
         
         story = WriterStory(writer_sentences)
         story.chapter = chapter

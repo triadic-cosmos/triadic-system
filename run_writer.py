@@ -4,10 +4,10 @@ from dmlg import WriterParams
 
 import time
 
-MODEL = "ensemble"
+MODEL = "mix"
 PREFIX = "base"
 MAX_LINES = 5000
-MAX_CHAPTERS = 100
+MAX_CHAPTERS = 10
 LEMMA_BLACKLIST = {}
 PROMPT = []
 CAS_VECTOR = None

@@ -16,13 +16,17 @@ from .curriculum import Curriculum, CurriculumSentence
 from .tokens import TokenPage
 from .training import TrainingSampleSentence
 
-DATA_FOLDER: str = "../triadic-data/toy-system/toy-system-v14/"
+DATA_FOLDER: str = "../triadic-data/toy-system/"
+SYSTEM_FOLDER: str = "toy-system-v14/"
+DATASETS_FOLDER: str = "datasets/"
+BOOK_FOLDER: str = "book"
+TOKEN_FOLDER: str = "token"
+
 MODEL_FILENAME: str = "_model.bin"
 EMBEDDING_FILENAME: str = "_embedding.json"
-TOKEN_FOLDER_FILENAME: str = "token"
+BOOK_FILENAME: str = ".txt"
 TOKENS_FILENAME: str = "_tokens.txt"
 OUTPUT_FILENAME: str = "_output.txt"
-BACKUP_EXTENSION: str = ".bak"
 
 @dataclass
 class TrainingBatchBuilder:
@@ -101,13 +105,10 @@ class AgentBuilder:
         self.semantic = SemanticEngine(self.configuration)
     
     def environment_path(self, environment: WriterEnvironment) -> str:
-        return DATA_FOLDER + environment.configuration.name + "/"
-        
-    def curriculum_filename(self, environment: WriterEnvironment, curriculum: str) -> str:
-        return self.environment_path(environment) + curriculum + ".txt"
-
-    def curriculum_folder_filename(self, environment: WriterEnvironment, curriculum: str) -> str:
-        return self.environment_path(environment) + curriculum
+        return DATA_FOLDER + SYSTEM_FOLDER + environment.configuration.name + "/"
+    
+    def curriculum_folder_filename(self, dataset: str, folder: str) -> str:
+        return DATA_FOLDER + DATASETS_FOLDER + dataset + "/" + folder
 
     def model_filename(self, environment: WriterEnvironment) -> str:
         return self.environment_path(environment) + environment.prefix + MODEL_FILENAME
@@ -128,38 +129,18 @@ class AgentBuilder:
             agent = WriterAgent(environment, name)
         agent.load_embeddings(self.embedding_filename(environment))
         return agent
-    
-    def list_curriculums(self, environment: WriterEnvironment, name: str) -> List[str]:
-        book_folder_filename = self.curriculum_folder_filename(environment, name)
-        token_folder_filename = self.curriculum_folder_filename(environment, TOKEN_FOLDER_FILENAME)
         
-        # read original book files
-        if isdir(book_folder_filename):
-            book_files = [f for f in listdir(book_folder_filename) if f.endswith(".txt") and not "_tokens" in f]
-        else:
-            book_files = []
-        
-        # create token folder if not present
-        if not isdir(token_folder_filename):
-            mkdir(token_folder_filename)
-        
-        # original book files are not present, use the available tokenized versions
-        if len(book_files) == 0:
-            book_files = [f.replace("_tokens", "") for f in listdir(token_folder_filename) if f.endswith(".txt") and "_tokens" in f]   
-        print(f"curriculum files = {len(book_files)}")
-        return book_files        
-    
-    def get_curriculum(self, environment: WriterEnvironment, name: str, curriculum_name: str) -> Curriculum:
-        book_folder_filename = self.curriculum_folder_filename(environment, name)
-        token_folder_filename = self.curriculum_folder_filename(environment, TOKEN_FOLDER_FILENAME)
+    def get_curriculum(self, environment: WriterEnvironment, dataset_name, curriculum_name: str) -> Curriculum:
+        book_folder_filename = self.curriculum_folder_filename(dataset_name, BOOK_FOLDER)
+        token_folder_filename = self.curriculum_folder_filename(dataset_name, TOKEN_FOLDER)
         
         curriculum = Curriculum()
-        preprocessed_filename = join(token_folder_filename, curriculum_name).replace(".txt","_tokens.txt")        
+        preprocessed_filename = join(token_folder_filename, curriculum_name + TOKENS_FILENAME)
         if Path(preprocessed_filename).is_file():
             curriculum.read_prepocessed(preprocessed_filename, environment)
             print(f"Read preprocessed curriculum from {preprocessed_filename}.")
         else:
-            book_filename = join(book_folder_filename, curriculum_name)
+            book_filename = join(book_folder_filename, curriculum_name + BOOK_FILENAME)
             curriculum.read_curriculum(book_filename, environment)
             curriculum.write_curriculum(preprocessed_filename)
             print(f"Created curriculum from {curriculum_name}.")
@@ -195,8 +176,6 @@ class AgentBuilder:
 
     def optimize_agent(self, agent: WriterAgent, curriculum: List[Curriculum], max_epochs: int = 0):
         print("Optimizing agent with curriculum...")
-
-        agent.save_embeddings(self.embedding_filename(agent.environment) + BACKUP_EXTENSION)
 
         training_builder: TrainingBatchBuilder = TrainingBatchBuilder(agent)
         combined_curriculum: Curriculum = training_builder.build_curriculum(curriculum)
