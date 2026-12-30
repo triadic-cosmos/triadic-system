@@ -114,7 +114,7 @@ class WriterAgent:
                 count += 1
                 if count % self.configuration.show_epochs_step == 0:
                     print(f"{epoch}:{count}")
-        if len(batch) >= amount:
+        if len(batch) > 0:
             self.glp_network.learn_sentence(batch)
         return count
 
