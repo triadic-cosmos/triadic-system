@@ -1,5 +1,6 @@
 # neural_predictor.py
 from dataclasses import dataclass, field
+from typing import List
 from torch import Tensor
 
 import torch
@@ -26,25 +27,26 @@ class NeuralPredictor:
     def propose(self, input_vector: Tensor) -> Tensor:
         return self.neural_network(input_vector).squeeze(0)
         
-    def learn_sentence(self, lemma_embedding_dict: LemmaEmbeddingDictionary, sample: TrainingSampleSentence):
-        # Initialize model input
-        model_input = sample.model_input.copy()
-        model_input.window.start_sentence()
-        
+    def learn_sentence(self, lemma_embedding_dict: LemmaEmbeddingDictionary, samples: List[TrainingSampleSentence]):        
         # Initialize inputs and targets
         mlp_inputs = []
         mlp_targets = []
                                        
-        # Build inputs and outputs from target tokens
-        for target in sample.target_tokens:
-            encoded_input = self.encoder.encode_token(model_input)
+        for sample in samples:
+            # Initialize model input
+            model_input = sample.model_input.copy()
+            model_input.window.start_sentence()
             
-            mlp_target = lemma_embedding_dict.get_embedding(target).embedding
-            model_input.window.add_target_token(target)
-                            
-            # Add input and target
-            mlp_inputs.append(encoded_input) 
-            mlp_targets.append(mlp_target)
+            # Build inputs and outputs from target tokens
+            for target in sample.target_tokens:
+                encoded_input = self.encoder.encode_token(model_input)
+                
+                mlp_target = lemma_embedding_dict.get_embedding(target).embedding
+                model_input.window.add_target_token(target)
+                                
+                # Add input and target
+                mlp_inputs.append(encoded_input) 
+                mlp_targets.append(mlp_target)
         
         # Train MLP network
         mlp_input = torch.tensor(mlp_inputs, dtype=torch.float32)
@@ -53,7 +55,7 @@ class NeuralPredictor:
         mlp_pred = self.neural_network(mlp_input)
         mlp_pred = torch.clamp(mlp_pred, -10, 10)
         mlp_pred = F.normalize(mlp_pred, dim = 1)
-        loss = 1.0 - F.cosine_similarity(mlp_pred, mlp_target).mean()
+        loss = 1.0 - F.cosine_similarity(mlp_pred, mlp_target).sum()
         self.neural_network.opt.zero_grad()
         loss.backward()
         self.neural_network.opt.step()

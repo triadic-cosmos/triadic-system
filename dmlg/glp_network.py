@@ -149,8 +149,8 @@ class GlpNetwork:
         predictor = NeuralPredictor(self.configuration, self.encoder)
         self.predictors.append(predictor)
         
-    def learn_sentence(self, sample: TrainingSampleSentence):
-        self.predictors[-1].learn_sentence(self.lemma_embedding_dict, sample)
+    def learn_sentence(self, samples: List[TrainingSampleSentence]):
+        self.predictors[-1].learn_sentence(self.lemma_embedding_dict, samples)
     
     # ------------------------------------------------------------
     # Get target embeddings for training samples

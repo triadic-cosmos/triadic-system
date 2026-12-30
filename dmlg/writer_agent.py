@@ -86,35 +86,47 @@ class WriterAgent:
                 self.glp_network.add_to_page(output, previous)
         print(f"predictors = {len(self.glp_network.predictors)}")
         print(f"pages = {len(self.glp_network.pages)}")
-    
-    def train_matrix(self, curriculum: Curriculum, epochs: int):
-        # Add a new matrix predictor to train with curriculum
-        self.glp_network.add_matrix_predictor()
-        
+
+    def train_ordered(self, curriculum: Curriculum, epochs: int) -> int:
+        count = 0
         for epoch in range(1, epochs + 1):
             # Train all curriculum sentences in order        
             for sentence in curriculum.sentences:
-                self.glp_network.learn_sentence(sentence.sample)
-            print(f"matrix epoch {epoch}")
-
-        self.training.matrix_epochs += epochs
-
-    def train_mlp(self, curriculum: Curriculum, epochs: int):
-        # Add a new neural predictor to train with curriculum
-        self.glp_network.add_neural_predictor()
-
+                self.glp_network.learn_sentence([sentence.sample])
+                count += 1
+                if count % self.configuration.show_epochs_step == 0:
+                    print(f"{epoch}:{count}")
+        return count
+    
+    def train_random(self, curriculum: Curriculum, epochs: int) -> int:
         count = 0
+        amount = self.configuration.sentences_per_epoch
         for epoch in range(1, epochs + 1):
             # Train all curriculum sentences in random order
             sentences = curriculum.sentences.copy()
             random.shuffle(sentences)
+            batch = []
             for sentence in sentences:
-                self.glp_network.learn_sentence(sentence.sample)
+                batch.append(sentence.sample)
+                if len(batch) >= amount:
+                    self.glp_network.learn_sentence([sentence.sample])
+                    batch.clear()
                 count += 1
                 if count % self.configuration.show_epochs_step == 0:
                     print(f"{epoch}:{count}")
-       
-        self.training.mlp_epochs += count
+            if len(batch) >= amount:
+                self.glp_network.learn_sentence([sentence.sample])
+        return count
+
+    def train_matrix(self, curriculum: Curriculum, epochs: int):
+        # Add a new matrix predictor to train with curriculum
+        self.glp_network.add_matrix_predictor()
+        self.training.matrix_epochs += self.train_ordered(curriculum, epochs)
+
+    def train_mlp(self, curriculum: Curriculum, epochs: int):
+        # Add a new neural predictor to train with curriculum
+        self.glp_network.add_neural_predictor()       
+        self.training.mlp_epochs += self.train_random(curriculum, epochs)
     
     # ------------------------------------------------------------
     # Optimize embeddings with curriculum
