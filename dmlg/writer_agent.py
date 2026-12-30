@@ -100,22 +100,22 @@ class WriterAgent:
     
     def train_random(self, curriculum: Curriculum, epochs: int) -> int:
         count = 0
-        amount = self.configuration.sentences_per_epoch
+        amount = self.configuration.sentences_per_batch
+        batch = []        
         for epoch in range(1, epochs + 1):
             # Train all curriculum sentences in random order
             sentences = curriculum.sentences.copy()
             random.shuffle(sentences)
-            batch = []
             for sentence in sentences:
                 batch.append(sentence.sample)
                 if len(batch) >= amount:
-                    self.glp_network.learn_sentence([sentence.sample])
+                    self.glp_network.learn_sentence(batch)
                     batch.clear()
                 count += 1
                 if count % self.configuration.show_epochs_step == 0:
                     print(f"{epoch}:{count}")
-            if len(batch) >= amount:
-                self.glp_network.learn_sentence([sentence.sample])
+        if len(batch) >= amount:
+            self.glp_network.learn_sentence(batch)
         return count
 
     def train_matrix(self, curriculum: Curriculum, epochs: int):

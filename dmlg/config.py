@@ -40,7 +40,7 @@ class Configuration:
     # ------------------------------------------------------------
     matrix_epochs = 0
     mlp_epochs = 10
-    sentences_per_epoch = 1
+    sentences_per_batch = 10
     show_epochs_step: int = 1000
     matrix_decay: float = 0.99999
     matrix_learning_rate: float = 0.001
