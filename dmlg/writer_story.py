@@ -72,6 +72,6 @@ class WriterParams:
     first_top_k: int = 100 # amount of eligible tokens at start of a sentence
     top_k: int = 10 # amount of eligible tokens with highest score for sampling
     top_p: float = 0.1 # minimum fraction of highest probability that is eligible
-    paragraph_boost: float = 0.8 # logit boost for start of paragraph token
+    paragraph_boost: float = 1.0 # logit boost for start of paragraph token
     temperature: float = 0.1 # small scoring bias to equalize token scoring
     fix_grammar: bool = False # use a grammar fixer as post processing

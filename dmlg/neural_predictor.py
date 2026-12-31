@@ -55,7 +55,7 @@ class NeuralPredictor:
         mlp_pred = self.neural_network(mlp_input)
         mlp_pred = torch.clamp(mlp_pred, -10, 10)
         mlp_pred = F.normalize(mlp_pred, dim = 1)
-        loss = 1.0 - F.cosine_similarity(mlp_pred, mlp_target).sum()
+        loss = len(mlp_inputs) - F.cosine_similarity(mlp_pred, mlp_target).sum()
         self.neural_network.opt.zero_grad()
         loss.backward()
         self.neural_network.opt.step()

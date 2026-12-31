@@ -6,8 +6,8 @@ from dmlg import FULL_SYSTEM_FOLDER
 
 import time
 
-DATASET_NAME = "mix"
-BOOK_PREFIX = "run1"
+DATASET_NAME = "prediction"
+BOOK_PREFIX = "mlp3"
 DATASET_FOLDER = FULL_SYSTEM_FOLDER + DATASET_NAME + "/"
 BOOK_FILENAME = DATASET_FOLDER + "output/" + BOOK_PREFIX + "_output.txt"
 EVALUATION_FILENAME = DATASET_FOLDER + "evaluation/" + BOOK_PREFIX + "_evaluation.txt"

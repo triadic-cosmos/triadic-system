@@ -3,16 +3,13 @@ from engine.triadic_trainer import TriadicTrainer
 
 import time
 
-MODEL = "mix"
+MODEL = "prediction"
 PREFIX = "base"
 TRAIN = True
 OPTIMIZE = False
 
 DATASET = {
-"gutenberg": [
-    "aesop", "alice", "dorian", "dorothy", "frankenstein",
-    "honeymoon", "hyde", "mars", "meta", "time"],
-"cosmos": ["alice", "forest", "hyde", "mega", "mix", "oz", "planet"]
+"cosmos": ["prediction"]
 }
 
 # Training a dataset model with epoch variants

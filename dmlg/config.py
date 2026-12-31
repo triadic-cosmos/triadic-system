@@ -39,7 +39,7 @@ class Configuration:
     # Training parameters
     # ------------------------------------------------------------
     matrix_epochs = 0
-    mlp_epochs = 10
+    mlp_epochs = 20
     sentences_per_batch = 10
     show_epochs_step: int = 1000
     matrix_decay: float = 0.99999

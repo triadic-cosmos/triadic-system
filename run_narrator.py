@@ -12,9 +12,9 @@ from engine.triadic_llm import TriadicLLM
 from dmlg import WriterParams, FULL_SYSTEM_FOLDER
 
 # Parameters
-MODELS = ["mix"]
+MODELS = ["prediction"]
 MODEL_PREFIXES = ["base"]
-PREFIXES = ["run1"]
+PREFIXES = ["run5"]
 CAS_VECTORS = [None]
 MAX_CHAPTERS = 1000
 MAX_RETRIES = 10
