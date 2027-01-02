@@ -1,16 +1,22 @@
 # Train a model
 from engine.triadic_trainer import TriadicTrainer
+from dmlg import DATA_FOLDER
+
+from os import listdir
+from os.path import isfile
 
 import time
 
-MODEL = "prediction"
+MODEL = "trollope"
 PREFIX = "base"
 TRAIN = True
 OPTIMIZE = False
 
-DATASET = {
-"cosmos": ["prediction"]
-}
+DATASET = {"cosmos": [ "trollope" ]}
+
+def create_dataset(name: str) -> dict:
+    files = [f.replace(".txt", "") for f in listdir(f"{DATA_FOLDER}datasets/{name}/book")] 
+    return { name: files }
 
 # Training a dataset model with epoch variants
 start = time.perf_counter()
